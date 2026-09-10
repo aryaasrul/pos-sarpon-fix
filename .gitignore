@@ -37,3 +37,8 @@ Thumbs.db
 
 # IDE / agents scratch
 .opencode/
+
+# Supabase lokal
+supabase/.branches
+supabase/.temp
+supabase/.env
