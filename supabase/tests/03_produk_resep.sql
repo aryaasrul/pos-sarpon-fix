@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(8);
+select plan(9);
 
 select has_table('public', 'produk', 'tabel produk ada');
 select has_table('public', 'resep_versi', 'tabel resep_versi ada');
@@ -49,6 +49,13 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
 
 select is( public.resep_aktif(800, '2026-03-01'), 700::bigint,
            'Maret memakai versi 1' );
+
+-- satu produk tidak boleh punya dua versi resep di berlaku_dari yang sama
+select throws_ok(
+  $$ insert into public.resep_versi (produk_id, versi, berlaku_dari)
+     values (800, 3, '2026-06-01') $$,
+  '23505', null, 'versi resep ganda di berlaku_dari sama ditolak'
+);
 
 select * from finish();
 rollback;

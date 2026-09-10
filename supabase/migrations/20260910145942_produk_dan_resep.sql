@@ -4,10 +4,10 @@ create table public.produk (
   kategori    text    not null,
   aktif       boolean not null default true,
   harga_mode  text    not null default 'turunan' check (harga_mode in ('turunan','tetap')),
-  harga_tetap numeric(12,2) check (harga_tetap is null or harga_tetap >= 0),
+  harga_tetap numeric(14,2) check (harga_tetap is null or harga_tetap >= 0),
   margin      numeric(5,4)  not null default 0.30 check (margin >= 0),
   pembulatan  integer       not null default 1000 check (pembulatan > 0),
-  biaya_lain  numeric(12,2) not null default 0 check (biaya_lain >= 0),
+  biaya_lain  numeric(14,2) not null default 0 check (biaya_lain >= 0),
   dibuat_pada timestamptz   not null default now(),
 
   constraint harga_tetap_wajib check (harga_mode <> 'tetap' or harga_tetap is not null)
