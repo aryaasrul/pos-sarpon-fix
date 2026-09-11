@@ -54,7 +54,14 @@ create table public.transaksi_item (
 create index transaksi_item_transaksi on public.transaksi_item (transaksi_id);
 create index transaksi_item_produk    on public.transaksi_item (produk_id);
 
+-- Revoke dari PUBLIC saja TIDAK CUKUP di Supabase: api.auto_expose_new_tables
+-- memberi EXECUTE ke anon/authenticated/service_role secara INDIVIDUAL lewat
+-- ALTER DEFAULT PRIVILEGES, bukan lewat pseudo-role PUBLIC — jadi revoke dari
+-- PUBLIC tidak menyentuh grant anon tersebut. Revoke dari anon di bawah ini
+-- bukan duplikat dari baris di atasnya; keduanya menyasar target yang berbeda
+-- dan sama-sama diperlukan.
 revoke execute on function public.nomor_transaksi() from public;
+revoke execute on function public.nomor_transaksi() from anon;
 grant  execute on function public.nomor_transaksi() to authenticated;
 
 alter table public.transaksi      enable row level security;
