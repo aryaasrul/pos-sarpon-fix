@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(12);
+select plan(15);
 
 select has_function('public', 'hitung_hpp', 'hitung_hpp() ada');
 select has_view('public', 'v_harga_produk', 'view v_harga_produk ada');
@@ -35,6 +35,19 @@ select is( public.hitung_hpp(810, 920, '2026-03-01'), 3875::numeric,
 -- ceil(3875 × 1.3 / 1000) × 1000 = ceil(5.0375) × 1000 = 6000
 select is( public.hitung_harga_jual(810, 3875), 6000::numeric,
            'harga jual = 6000' );
+
+-- Slot bean ADA (produk 810 punya baris peran='bean') tapi p_bahan_bean_id
+-- yang dikirim NULL -- belum ada lot yang dipilih. Ini NULL (tak diketahui),
+-- bukan 0 seperti draf brief semula.
+select is( public.hitung_hpp(810, null, '2026-03-01'), null::numeric,
+           'slot bean ada tapi p_bahan_bean_id NULL (belum pilih lot) = NULL, bukan 0' );
+
+-- Sebelum lot bean 920 punya stok, produk 810 (yang butuh bean) belum boleh
+-- muncul di papan menu sama sekali -- bukan cuma "harga_jual-nya beda".
+select is_empty(
+  $$ select 1 from public.v_harga_produk where produk_id = 810 $$,
+  'produk yang butuh bean tidak muncul di v_harga_produk sebelum ada lot berstok'
+);
 
 -- lot hanya muncul di v_harga_produk kalau stoknya masih ada
 insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (920, 'beli', 1000);
@@ -98,6 +111,25 @@ select is(
   null::numeric,
   'harga jual ikut NULL kalau HPP tidak diketahui'
 );
+
+-- Dua baris 'tetap', satu berharga (filter 921 = 500) satu belum (925, baru
+-- dibuat, tanpa baris bahan_harga sama sekali). sum() melewati NULL diam-diam
+-- per baris, jadi kalau tidak dicek eksplisit lewat bool_or(... is null),
+-- hasilnya akan jadi 500 (bahan 925 diam-diam gratis) -- bukan NULL. Kasus
+-- inilah yang disamarkan oleh coalesce(sum(...), 0) di draf brief semula.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
+  values (925, 'Sedotan Belum Ada Harga', 'non_bean', 'pcs', false);
+
+insert into public.produk (id, nama, kategori) overriding system value
+  values (812, 'Kopi Susu', 'signature');
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (712, 812, 1, '2026-01-01');
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
+  (712, 'tetap', 921, 1),
+  (712, 'tetap', 925, 1);
+
+select is( public.hitung_hpp(812, null, '2026-03-01'), null::numeric,
+           'HPP dengan salah satu baris tetap belum berharga = NULL, bukan diam-diam melewati baris itu' );
 
 select * from finish();
 rollback;

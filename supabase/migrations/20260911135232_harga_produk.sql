@@ -1,14 +1,34 @@
 -- HPP = biaya_lain + Σ(baris tetap) + (slot bean × harga lot yang dipilih).
 -- Rumus ini HANYA ada di SQL; tidak diduplikasi ke TypeScript.
 --
--- Catatan penyimpangan dari draf brief: draf awal membungkus suku bean dengan
--- coalesce(..., 0) tanpa syarat, sehingga bean yang TIDAK punya baris harga
--- (harga_bahan() mengembalikan NULL) ikut tercoalesce jadi 0 -- HPP diam-diam
--- menganggap biji kopi itu gratis alih-alih melaporkan harga tak diketahui.
--- Versi di bawah membedakan dua kasus lewat exists():
---   * resep memang tidak punya slot bean (mis. produk 'tetap'/buku)  -> 0
---   * slot bean ADA tapi harga_bahan() untuk lot yang dipilih NULL  -> NULL,
---     merambat ke HPP dan harga_jual, bukan disamarkan jadi 0.
+-- Catatan penyimpangan dari draf brief -- kedua suku (tetap & bean) sengaja
+-- TIDAK memakai coalesce(..., 0) tanpa syarat seperti draf awal. Alasannya
+-- simetris untuk keduanya: harga_bahan() mengembalikan NULL kalau bahan itu
+-- belum punya baris bahan_harga yang berlaku. Kalau suku itu dibungkus
+-- coalesce(..., 0) tanpa syarat, bahan yang belum diberi harga diam-diam
+-- dihitung sebagai biaya 0 -- HPP (dan harga_jual turunannya) jadi terlalu
+-- rendah tanpa tanda apapun, padahal biayanya sebenarnya BELUM DIKETAHUI,
+-- bukan nol. Ini persis salah satu masalah yang jadi alasan rombak ini ada.
+--
+-- Kedua suku sekarang membedakan tiga kasus:
+--   * suku 'tetap' (sum() melewati NULL diam-diam per baris, beda dari
+--     bean yang cuma satu baris):
+--       - tidak ada baris 'tetap' sama sekali                -> 0 (memang
+--         tidak ada bahan tambahan, ini valid & bukan "tak diketahui")
+--       - ADA baris 'tetap' tapi salah satu/beberapa harganya belum
+--         diisi (harga_bahan() NULL untuk baris itu)          -> NULL,
+--         dicek eksplisit lewat bool_or(... is null) supaya sum() tidak
+--         diam-diam melewati baris yang NULL itu
+--       - semua baris 'tetap' sudah punya harga                -> sum-nya
+--   * suku bean (exists(), karena slot bean cuma 0 atau 1 baris per resep):
+--       - resep memang tidak punya slot bean (mis. produk 'tetap'/buku)
+--                                                                -> 0
+--       - slot bean ADA tapi p_bahan_bean_id NULL (pemanggil belum
+--         memilih lot) ATAU lot yang dipilih belum punya baris harga
+--                                                                -> NULL
+--       - slot bean ada, lot dipilih, harganya ada               -> nilainya
+-- NULL di salah satu suku merambat lewat penjumlahan ke HPP, lalu ke
+-- hitung_harga_jual() (ceil(NULL...) = NULL) -- bukan disamarkan jadi 0.
 create function public.hitung_hpp(
   p_produk_id     bigint,
   p_bahan_bean_id bigint,
@@ -17,12 +37,16 @@ create function public.hitung_hpp(
 language sql stable security invoker set search_path = public, pg_temp as $$
   select
     p.biaya_lain
-    + coalesce((
-        select sum(rb.jumlah * public.harga_bahan(rb.bahan_id, p_tanggal))
+    + (
+        select case
+          when count(*) = 0 then 0
+          when bool_or(public.harga_bahan(rb.bahan_id, p_tanggal) is null) then null
+          else sum(rb.jumlah * public.harga_bahan(rb.bahan_id, p_tanggal))
+        end
         from public.resep_baris rb
         where rb.resep_versi_id = public.resep_aktif(p_produk_id, p_tanggal)
           and rb.peran = 'tetap'
-      ), 0)
+      )
     + (
         select case
           when not exists (
