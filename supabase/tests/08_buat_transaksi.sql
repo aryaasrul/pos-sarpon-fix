@@ -1,0 +1,389 @@
+begin;
+\set bantu_disertakan on
+\i _bantu.sql
+select plan(33);
+
+select has_function('public', 'buat_transaksi', 'buat_transaksi() ada');
+
+-- ---------------------------------------------------------------------------
+-- Fixture
+-- ---------------------------------------------------------------------------
+select tes_buat_pengguna('33333333-3333-3333-3333-333333333333', 'owner', 'owner');
+
+insert into public.kas_wadah (id, nama, jenis) overriding system value
+  values (602, 'Laci', 'tunai');
+
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value values
+  (930, 'Gayo Lot Juni',     'bean',     'gram', true),
+  (931, 'Cup + lid',         'non_bean', 'pcs',  false),
+  (932, 'Sirup Gula',        'non_bean', 'ml',   true),
+  (933, 'Bean Tanpa Harga',  'bean',     'gram', true);
+insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
+  (930,  145.0000, current_date - 30),
+  (931, 1200.0000, current_date - 30),
+  (932,   20.0000, current_date - 30);
+-- bahan 933 sengaja TIDAK diberi harga: HPP-nya harus NULL (tak diketahui).
+insert into public.stok_gerakan (bahan_id, jenis, jumlah) values
+  (930, 'beli', 1000),
+  (932, 'beli', 1000),
+  (933, 'beli',  500);
+
+-- V60: 15 g bean + 1 cup. HPP = 15 × 145 + 1200 = 3375.
+--      harga = ceil(3375 × 1,3 / 1000) × 1000 = 5000.
+insert into public.produk (id, nama, kategori, margin, pembulatan) overriding system value
+  values (820, 'V60', 'manual brew', 0.30, 1000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (720, 820, 1, current_date - 30);
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
+  (720, 'bean',  null, 15),
+  (720, 'tetap', 931,  1);
+
+-- Kopi Susu: 10 g bean + 5 ml sirup (dua-duanya dilacak).
+--      HPP = 10 × 145 + 5 × 20 = 1550. harga = ceil(1550 × 1,3 / 1000) × 1000 = 3000.
+insert into public.produk (id, nama, kategori, margin, pembulatan) overriding system value
+  values (821, 'Kopi Susu', 'signature', 0.30, 1000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (721, 821, 1, current_date - 30);
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
+  (721, 'bean',  null, 10),
+  (721, 'tetap', 932,  5);
+
+-- Buku: harga_mode 'tetap', resepnya satu baris 'tetap' ke barang terlacak,
+-- dan sama sekali tidak punya slot bean.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
+  values (934, 'Filosofi Kopi', 'barang', 'pcs', true);
+insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
+  (934, 30000.0000, current_date - 30);
+insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (934, 'beli', 10);
+insert into public.produk (id, nama, kategori, harga_mode, harga_tetap)
+  overriding system value
+  values (823, 'Buku Filosofi Kopi', 'buku', 'tetap', 45000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (723, 823, 1, current_date - 30);
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
+  (723, 'tetap', 934, 1);
+
+-- Produk yang belum punya resep sama sekali.
+insert into public.produk (id, nama, kategori) overriding system value
+  values (822, 'Produk Tanpa Resep', 'lain');
+
+insert into public.shift (dibuka_oleh, kas_awal)
+  values ('33333333-3333-3333-3333-333333333333', 0);
+
+-- ---------------------------------------------------------------------------
+-- Hak akses: buat_transaksi() adalah SECURITY DEFINER yang menembus RLS, jadi
+-- anon sama sekali tidak boleh bisa memanggilnya.
+-- ---------------------------------------------------------------------------
+select tes_jadi_anon();
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb, 602) $$,
+  '42501', null, 'anon tidak boleh memanggil buat_transaksi()'
+);
+reset role;
+
+-- Role authenticated tanpa klaim sub (tidak ada auth.uid()) juga ditolak.
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb, 602) $$,
+  '42501', null, 'pemanggil tanpa auth.uid() ditolak'
+);
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Penjualan A: satu baris, qty 2.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select lives_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":2}]'::jsonb, 602) $$,
+  'transaksi berhasil dibuat'
+);
+
+reset role;
+
+-- INTI: satu penjualan = TEPAT SATU baris stok_gerakan per bahan yang dilacak.
+-- Test ini yang mengunci bug potong-dobel agar tidak bisa lahir kembali.
+select is(
+  (select count(*) from public.stok_gerakan
+   where bahan_id = 930 and jenis = 'jual')::int,
+  1,
+  'satu penjualan menghasilkan tepat satu baris stok_gerakan jual'
+);
+
+select is(
+  (select jumlah from public.stok_gerakan where bahan_id = 930 and jenis = 'jual'),
+  -30::numeric,
+  'gram terpotong = 15 × 2 = 30, bukan 60'
+);
+
+-- Bahan dengan lacak_stok = false tidak boleh menghasilkan gerakan stok apa pun.
+select is_empty(
+  $$ select 1 from public.stok_gerakan where bahan_id = 931 $$,
+  'bahan dengan lacak_stok = false tidak menghasilkan baris stok_gerakan'
+);
+
+-- Uang masuk ke wadah. 5000 × 2 = 10000.
+-- (Draf brief menulis 12000; angka itu terbawa dari fixture Task 8 yang
+--  resepnya masih memakai kertas filter 500/pcs sehingga HPP-nya 3875 dan
+--  harga jualnya 6000. Fixture di sini hanya bean + cup, jadi HPP = 3375 dan
+--  harga jual = 5000.)
+select is(
+  (select saldo from public.v_saldo_kas where id = 602),
+  10000::numeric,
+  'kas bertambah sebesar total transaksi'
+);
+
+select is(
+  (select count(*) from public.kas_gerakan
+   where ref_tabel = 'transaksi' and kategori_kode = 'penjualan')::int,
+  1,
+  'satu penjualan menghasilkan tepat satu baris kas_gerakan penjualan'
+);
+
+select is(
+  (select total from public.transaksi where id = (select min(id) from public.transaksi)),
+  10000::numeric,
+  'total header = jumlah total seluruh baris'
+);
+
+-- Harga dan HPP dihitung di server, bukan diterima dari client.
+select results_eq(
+  $$ select qty, harga_satuan, hpp_satuan, total
+       from public.transaksi_item
+      where transaksi_id = (select min(id) from public.transaksi) $$,
+  $$ values (2, 5000::numeric, 3375::numeric, 10000::numeric) $$,
+  'harga dan HPP baris dihitung di dalam function'
+);
+
+-- ---------------------------------------------------------------------------
+-- Idempotency: client_request_id yang sama dua kali.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select lives_ok(
+  $$ select public.buat_transaksi('[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb,
+                                  602, '44444444-4444-4444-4444-444444444444') $$,
+  'panggilan pertama dengan client_request_id berhasil'
+);
+select lives_ok(
+  $$ select public.buat_transaksi('[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb,
+                                  602, '44444444-4444-4444-4444-444444444444') $$,
+  'panggilan ulang mengembalikan transaksi lama, bukan error'
+);
+
+reset role;
+
+select is(
+  (select count(*) from public.transaksi
+   where client_request_id = '44444444-4444-4444-4444-444444444444')::int,
+  1,
+  'client_request_id yang sama dua kali hanya menghasilkan satu transaksi'
+);
+
+-- Panggilan ulang juga tidak boleh memotong stok atau menambah kas untuk
+-- kedua kalinya — inilah bentuk lain dari bug potong-dobel.
+select is(
+  (select count(*) from public.stok_gerakan
+   where bahan_id = 930 and jenis = 'jual')::int,
+  2,
+  'panggilan ulang tidak menambah baris stok_gerakan'
+);
+
+select is(
+  (select saldo from public.v_saldo_kas where id = 602),
+  15000::numeric,
+  'panggilan ulang tidak menambah kas untuk kedua kalinya'
+);
+
+-- ---------------------------------------------------------------------------
+-- Penjualan C: dua baris, salah satunya qty 3, dua bahan terlacak.
+-- 820 × 1 = 5000; 821 × 3 = 9000; total 14000.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select lives_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1},
+         {"produk_id":821,"bahan_bean_id":930,"qty":3}]'::jsonb,
+       602, '55555555-5555-5555-5555-555555555555') $$,
+  'transaksi multi-baris berhasil dibuat'
+);
+
+reset role;
+
+select results_eq(
+  $$ select sg.bahan_id, sg.jumlah
+       from public.stok_gerakan sg
+       join public.transaksi_item ti
+         on ti.id = sg.ref_id and sg.ref_tabel = 'transaksi_item'
+      where ti.transaksi_id = (select id from public.transaksi
+                               where client_request_id
+                                     = '55555555-5555-5555-5555-555555555555')
+      order by sg.bahan_id, sg.jumlah $$,
+  $$ values (930::bigint, -30::numeric),
+            (930::bigint, -15::numeric),
+            (932::bigint, -15::numeric) $$,
+  'satu baris stok per (baris penjualan × bahan terlacak), besaran = jumlah resep × qty'
+);
+
+select is(
+  (select total from public.transaksi
+   where client_request_id = '55555555-5555-5555-5555-555555555555'),
+  14000::numeric,
+  'total transaksi multi-baris = 5000 + 3 × 3000'
+);
+
+-- ---------------------------------------------------------------------------
+-- Penjualan D: client mengirim harga dan HPP palsu; keduanya harus diabaikan.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select lives_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1,
+          "harga_satuan":1,"hpp_satuan":999999,"total":1}]'::jsonb,
+       602, '11111111-1111-1111-1111-111111111111') $$,
+  'transaksi dengan harga kiriman client tetap berhasil'
+);
+
+reset role;
+
+select results_eq(
+  $$ select harga_satuan, hpp_satuan
+       from public.transaksi_item
+      where transaksi_id = (select id from public.transaksi
+                            where client_request_id
+                                  = '11111111-1111-1111-1111-111111111111') $$,
+  $$ values (5000::numeric, 3375::numeric) $$,
+  'harga/HPP kiriman client diabaikan, dipakai hasil hitungan server'
+);
+
+-- ---------------------------------------------------------------------------
+-- Penjualan E: keranjang campur — satu produk ber-bean dan satu buku yang
+-- resepnya tidak punya slot bean sama sekali (harga_mode 'tetap').
+-- 5000 + 45000 = 50000.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select lives_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1},
+         {"produk_id":823,"qty":1}]'::jsonb,
+       602, '22222222-2222-2222-2222-222222222222') $$,
+  'keranjang campur produk ber-bean dan buku berhasil'
+);
+
+reset role;
+
+-- bean_snapshot baris buku harus NULL, bukan terbawa dari baris sebelumnya.
+select results_eq(
+  $$ select produk_id, nama_snapshot, bean_snapshot, harga_satuan, hpp_satuan
+       from public.transaksi_item
+      where transaksi_id = (select id from public.transaksi
+                            where client_request_id
+                                  = '22222222-2222-2222-2222-222222222222')
+      order by produk_id $$,
+  $$ values (820::bigint, 'V60'::text, 'Gayo Lot Juni'::text,
+             5000::numeric, 3375::numeric),
+            (823::bigint, 'Buku Filosofi Kopi'::text, null::text,
+             45000::numeric, 30000::numeric) $$,
+  'snapshot per baris benar; bean_snapshot tidak bocor ke baris tanpa bean'
+);
+
+select results_eq(
+  $$ select sg.bahan_id, sg.jumlah
+       from public.stok_gerakan sg
+       join public.transaksi_item ti
+         on ti.id = sg.ref_id and sg.ref_tabel = 'transaksi_item'
+      where ti.transaksi_id = (select id from public.transaksi
+                               where client_request_id
+                                     = '22222222-2222-2222-2222-222222222222')
+      order by sg.bahan_id $$,
+  $$ values (930::bigint, -15::numeric), (934::bigint, -1::numeric) $$,
+  'buku memotong stok barangnya sendiri, bean tidak dipotong dua kali'
+);
+
+select is(
+  (select total from public.transaksi
+   where client_request_id = '22222222-2222-2222-2222-222222222222'),
+  50000::numeric,
+  'total keranjang campur = 5000 + 45000 (harga_tetap dipakai apa adanya)'
+);
+
+-- Invariant: seluruh uang yang masuk ke laci = jumlah seluruh header transaksi.
+select is(
+  (select saldo from public.v_saldo_kas where id = 602),
+  (select sum(total) from public.transaksi),
+  'saldo kas = jumlah total seluruh transaksi'
+);
+
+-- ---------------------------------------------------------------------------
+-- Mode gagal: semuanya harus gagal keras, tanpa meninggalkan transaksi separuh.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select throws_ok(
+  $$ select public.buat_transaksi('[]'::jsonb, 602) $$,
+  '22023', null, 'p_items kosong ditolak'
+);
+
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":9999,"bahan_bean_id":930,"qty":1}]'::jsonb, 602) $$,
+  'P0003', null, 'produk yang tidak ada ditolak'
+);
+
+-- Produk tanpa resep aktif: tanpa penjagaan, hitung_hpp() akan mengembalikan 0
+-- (bukan NULL) sehingga penjualan tercatat seharga 0 tanpa potongan stok.
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":822,"qty":1}]'::jsonb,
+       602, '66666666-6666-6666-6666-666666666666') $$,
+  'P0002', null, 'produk tanpa resep aktif ditolak'
+);
+
+select is_empty(
+  $$ select 1 from public.transaksi
+      where client_request_id = '66666666-6666-6666-6666-666666666666' $$,
+  'panggilan yang gagal tidak meninggalkan header transaksi'
+);
+
+-- Lot bean yang belum punya harga: hitung_hpp() NULL -> hpp_satuan not null
+-- gagal. Biaya yang tidak diketahui tidak boleh diam-diam dianggap nol.
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":933,"qty":1}]'::jsonb,
+       602, '77777777-7777-7777-7777-777777777777') $$,
+  '23502', null, 'lot bean tanpa harga ditolak, bukan dianggap gratis'
+);
+
+reset role;
+
+select is_empty(
+  $$ select 1 from public.stok_gerakan where bahan_id = 933 and jenis = 'jual' $$,
+  'penjualan yang gagal tidak memotong stok sama sekali'
+);
+
+-- ---------------------------------------------------------------------------
+-- Shift wajib terbuka.
+-- ---------------------------------------------------------------------------
+update public.shift
+   set ditutup_pada = now(), ditutup_oleh = '33333333-3333-3333-3333-333333333333'
+ where ditutup_pada is null;
+
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb, 602) $$,
+  'P0002', null, 'penjualan tanpa shift terbuka ditolak'
+);
+
+reset role;
+
+select * from finish();
+rollback;
