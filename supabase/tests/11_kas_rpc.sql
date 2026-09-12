@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(25);
+select plan(28);
 
 select has_function('public', 'catat_kas', 'catat_kas() ada');
 select has_function('public', 'transfer_kas', 'transfer_kas() ada');
@@ -58,6 +58,37 @@ select is( (select selisih from public.tutup_kasir where wadah_id = 604),
 
 select is( (select saldo from public.v_saldo_kas where id = 604), 595000::numeric,
            'setelah tutup, saldo sistem sama dengan hasil hitung fisik' );
+
+-- ---------------------------------------------------------------------------
+-- tutup_kasir_harian: arah selisih SEBALIKNYA -- fisik LEBIH BANYAK dari
+-- saldo sistem. Kasus di atas (fisik < sistem) hanya membuktikan arah turun;
+-- v_selisih := p_saldo_fisik - v_sistem dievaluasi identik untuk kedua arah,
+-- tapi kalau seseorang nanti menulis ulang jadi dua cabang (if/else) dengan
+-- tanda yang salah hanya di satu cabang, hanya test yang menembak arah itu
+-- yang akan menangkapnya -- karena itu arah naik diuji terpisah, dengan
+-- wadah & tanggal berbeda supaya tidak bentrok dengan unique (tanggal, wadah_id)
+-- pada penutupan 604 di atas.
+-- ---------------------------------------------------------------------------
+insert into public.kas_wadah (id, nama, jenis) overriding system value values
+  (606, 'GoPay', 'ewallet');
+insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
+  values (606, 'saldo_awal', 100000);
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select public.tutup_kasir_harian(current_date, 606, 130000, 'lebih 30rb') as selisih_606 \gset
+reset role;
+
+select is( :selisih_606::numeric, 30000::numeric,
+  'tutup_kasir_harian: fisik lebih banyak dari sistem -> mengembalikan selisih positif' );
+
+select is(
+  (select jumlah from public.kas_gerakan
+   where wadah_id = 606 and kategori_kode = 'selisih_kas'),
+  30000::numeric,
+  'selisih positif tertulis sebagai baris selisih_kas bertanda +, bukan -' );
+
+select is( (select saldo from public.v_saldo_kas where id = 606), 130000::numeric,
+  'setelah tutup, saldo sistem wadah 606 sama dengan hasil hitung fisik (arah naik)' );
 
 -- ---------------------------------------------------------------------------
 -- catat_kas: arah ditentukan kategori, bukan oleh tanda yang dikirim caller.
