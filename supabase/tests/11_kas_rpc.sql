@@ -1,0 +1,174 @@
+begin;
+\set bantu_disertakan on
+\i _bantu.sql
+select plan(25);
+
+select has_function('public', 'catat_kas', 'catat_kas() ada');
+select has_function('public', 'transfer_kas', 'transfer_kas() ada');
+select has_function('public', 'tutup_kasir_harian', 'tutup_kasir_harian() ada');
+
+-- ---------------------------------------------------------------------------
+-- Hak akses: ketiga RPC SECURITY DEFINER menembus RLS, jadi anon sama sekali
+-- tidak boleh bisa memanggilnya. Diperiksa langsung ke katalog, BUKAN lewat
+-- pemanggilan sebagai anon -- badan function juga menolak pemanggil tanpa
+-- identitas dengan errcode-nya sendiri, jadi test lewat pemanggilan akan
+-- lolos baik revoke-nya ada maupun tidak.
+-- ---------------------------------------------------------------------------
+select ok(
+  not has_function_privilege('anon', 'public.catat_kas(bigint,text,numeric,text)', 'execute'),
+  'anon tidak punya EXECUTE di catat_kas()'
+);
+select ok(
+  not has_function_privilege('anon',
+        'public.transfer_kas(bigint,bigint,numeric,text)', 'execute'),
+  'anon tidak punya EXECUTE di transfer_kas()'
+);
+select ok(
+  not has_function_privilege('anon',
+        'public.tutup_kasir_harian(date,bigint,numeric,text)', 'execute'),
+  'anon tidak punya EXECUTE di tutup_kasir_harian()'
+);
+
+select tes_buat_pengguna('77777777-7777-7777-7777-777777777777', 'owner', 'owner');
+select tes_buat_pengguna('88888888-8888-8888-8888-888888888888', 'kasir1', 'kasir');
+insert into public.shift (dibuka_oleh) values ('77777777-7777-7777-7777-777777777777');
+insert into public.kas_wadah (id, nama, jenis) overriding system value values
+  (604, 'Laci', 'tunai'),
+  (605, 'BCA',  'bank');
+insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
+  values (604, 'saldo_awal', 1000000);
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select public.transfer_kas(604, 605, 400000, 'setor ke bank');
+
+select is( (select saldo from public.v_saldo_kas where id = 604), 600000::numeric,
+           'wadah asal berkurang' );
+select is( (select saldo from public.v_saldo_kas where id = 605), 400000::numeric,
+           'wadah tujuan bertambah' );
+select is( (select count(*) from public.kas_gerakan
+            where kategori_kode = 'transfer' and pasangan_id is not null)::int,
+           1, 'kedua baris transfer saling menunjuk lewat pasangan_id' );
+
+-- tutup kasir: fisik 595.000, sistem 600.000 → selisih −5.000
+select public.tutup_kasir_harian(current_date, 604, 595000, 'kurang 5rb');
+reset role;
+
+select is( (select selisih from public.tutup_kasir where wadah_id = 604),
+           -5000::numeric, 'selisih tercatat −5000' );
+
+select is( (select saldo from public.v_saldo_kas where id = 604), 595000::numeric,
+           'setelah tutup, saldo sistem sama dengan hasil hitung fisik' );
+
+-- ---------------------------------------------------------------------------
+-- catat_kas: arah ditentukan kategori, bukan oleh tanda yang dikirim caller.
+-- ---------------------------------------------------------------------------
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select public.catat_kas(605, 'sewa', 50000, 'sewa bulan ini') as sewa_id \gset
+reset role;
+
+select is( (select jumlah from public.kas_gerakan where id = :sewa_id), -50000::numeric,
+  'catat_kas kategori berarah keluar (sewa) menulis jumlah negatif walau p_jumlah positif' );
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select public.catat_kas(605, 'modal_masuk', 200000, 'modal tambahan') as modal_id \gset
+reset role;
+
+select is( (select jumlah from public.kas_gerakan where id = :modal_id), 200000::numeric,
+  'catat_kas kategori berarah masuk (modal_masuk) menulis jumlah positif' );
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.catat_kas(605, 'kategori_ngarang', 1000, null) $$,
+  'P0007', null, 'catat_kas menolak kategori yang tidak dikenal'
+);
+reset role;
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.catat_kas(605, 'transfer', 1000, null) $$,
+  'P0008', null, 'catat_kas menolak kategori transfer, harus lewat transfer_kas()'
+);
+reset role;
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.catat_kas(605, 'sewa', 0, null) $$,
+  'P0004', null, 'catat_kas menolak jumlah nol/negatif'
+);
+reset role;
+
+select tes_jadi('88888888-8888-8888-8888-888888888888');
+select throws_ok(
+  $$ select public.catat_kas(605, 'sewa', 1000, null) $$,
+  '42501', null, 'catat_kas menolak pemanggil yang bukan owner'
+);
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- transfer_kas: guard tambahan di luar jalur bahagia yang sudah diuji di atas.
+-- ---------------------------------------------------------------------------
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.transfer_kas(604, 604, 1000, null) $$,
+  'P0009', null, 'transfer_kas menolak wadah asal sama dengan tujuan'
+);
+reset role;
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.transfer_kas(604, 605, 0, null) $$,
+  'P0004', null, 'transfer_kas menolak jumlah nol/negatif'
+);
+reset role;
+
+select tes_jadi('88888888-8888-8888-8888-888888888888');
+select throws_ok(
+  $$ select public.transfer_kas(604, 605, 1000, null) $$,
+  '42501', null, 'transfer_kas menolak pemanggil yang bukan owner'
+);
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- tutup_kasir_harian: wadah tak dikenal, pemanggil tanpa identitas, selisih
+-- nol (tidak boleh menulis baris kas_gerakan karena check jumlah <> 0), dan
+-- penutupan kedua pada tanggal+wadah yang sama (dilarang oleh unique index).
+-- ---------------------------------------------------------------------------
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.tutup_kasir_harian(current_date, 999999, 0, null) $$,
+  'P0010', null, 'tutup_kasir_harian menolak wadah yang tidak ada'
+);
+reset role;
+
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select public.tutup_kasir_harian(current_date, 604, 0, null) $$,
+  '42501', null, 'pemanggil tanpa auth.uid() ditolak oleh tutup_kasir_harian'
+);
+reset role;
+
+-- Saldo sistem wadah 605 pada titik ini: 400000 (transfer masuk) − 50000
+-- (sewa) + 200000 (modal_masuk) = 550000. Fisik dilaporkan sama →
+-- selisih harus nol dan TIDAK ADA baris selisih_kas baru untuk wadah ini.
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select public.tutup_kasir_harian(current_date, 605, 550000, 'pas') as selisih_605 \gset
+reset role;
+
+select is( :selisih_605::numeric, 0::numeric,
+  'tutup_kasir_harian: fisik sama dengan sistem -> mengembalikan selisih nol' );
+
+select is(
+  (select count(*)::int from public.kas_gerakan
+   where wadah_id = 605 and kategori_kode = 'selisih_kas'),
+  0, 'selisih nol -> tidak ada baris selisih_kas yang ditulis' );
+
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.tutup_kasir_harian(current_date, 605, 550000, 'lagi') $$,
+  '23505', null, 'tutup_kasir_harian menolak penutupan kedua untuk tanggal+wadah yang sama'
+);
+reset role;
+
+select * from finish();
+rollback;
