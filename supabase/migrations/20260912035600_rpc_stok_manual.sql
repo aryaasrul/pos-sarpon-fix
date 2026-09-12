@@ -19,6 +19,7 @@ create function public.catat_opname(
 language plpgsql security definer set search_path = public, privat, pg_temp as $$
 declare
   v_uid     uuid := (select auth.uid());
+  v_lacak   boolean;
   v_sistem  numeric;
   v_selisih numeric;
 begin
@@ -26,14 +27,33 @@ begin
     raise exception 'Harus login' using errcode = '42501';
   end if;
 
-  -- v_stok_bahan hanya mengagregasi bahan dengan lacak_stok = true, jadi
-  -- bahan yang tidak dilacak (atau tidak ada) akan NULL di sini -- bukan 0.
-  -- Menyamakan NULL dengan 0 akan diam-diam "mengopname" bahan yang memang
-  -- sengaja tidak dilacak; kita tolak tegas alih-alih menebak.
-  select stok into v_sistem from public.v_stok_bahan where id = p_bahan_id;
-  if v_sistem is null then
+  -- Hasil timbang fisik tidak pernah negatif. Nol TETAP VALID -- rak yang
+  -- ternyata kosong adalah opname yang sah, justru saat koreksinya paling
+  -- penting. Ini memeriksa `p_jumlah_fisik`, orang yang mengetik angka
+  -- timbangan -- satu-satunya input manusia di kedua RPC ini.
+  if p_jumlah_fisik < 0 then
+    raise exception 'Jumlah fisik hasil timbang tidak boleh negatif' using errcode = 'P0007';
+  end if;
+
+  -- Dua kegagalan berbeda dipisah lewat query ke public.bahan langsung,
+  -- bukan lewat v_stok_bahan: view itu hanya berisi bahan dengan
+  -- lacak_stok = true, jadi ia melebur "bahan tidak ada" dan "bahan ada
+  -- tapi tidak dilacak" menjadi satu NULL yang sama. Pesan yang ditulis
+  -- untuk kasus kedua ("tidak dilacak stoknya") menyesatkan kalau yang
+  -- sebenarnya terjadi adalah bahan itu tidak pernah ada -- pembaca akan
+  -- mencari kolom lacak_stok pada baris yang tidak ada.
+  select lacak_stok into v_lacak from public.bahan where id = p_bahan_id;
+  if not found then
+    raise exception 'Bahan % tidak ditemukan', p_bahan_id using errcode = 'P0008';
+  end if;
+  if not v_lacak then
     raise exception 'Bahan % tidak dilacak stoknya', p_bahan_id using errcode = 'P0006';
   end if;
+
+  -- Bahan sudah dipastikan ada dan lacak_stok, jadi v_stok_bahan (yang
+  -- mengagregasi persis himpunan bahan itu) pasti punya baris untuknya --
+  -- tidak perlu lagi menjaga terhadap NULL di sini.
+  select stok into v_sistem from public.v_stok_bahan where id = p_bahan_id;
 
   v_selisih := p_jumlah_fisik - v_sistem;
 
