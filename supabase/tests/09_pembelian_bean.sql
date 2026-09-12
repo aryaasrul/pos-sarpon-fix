@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(12);
+select plan(14);
 
 select has_function('public', 'catat_pembelian_bean', 'catat_pembelian_bean() ada');
 
@@ -108,6 +108,39 @@ select is(
    where wadah_id = 603 and jumlah = -145000),
   'belanja_bahan',
   'pengeluaran berkategori belanja_bahan (tipe persediaan, bukan beban)'
+);
+
+-- ---------------------------------------------------------------------------
+-- Titik buta: harga per gram di atas HANYA diuji lewat pembagian genap
+-- (145000 / 1000 = 145.0000 pas). Strategi pembulatan lain (truncate ke skala
+-- berbeda, round-half-down, membulatkan operand sebelum dibagi) bisa saja
+-- kebetulan mendarat di angka yang sama juga -- test itu sendiri tidak bisa
+-- membedakan "pembagian langsung" dari "kebetulan". Kasus di bawah memakai
+-- hasil bagi yang TIDAK berhenti (100000 / 750 = 133.333...) supaya hanya
+-- pembagian langsung yang disimpan apa adanya oleh numeric(14,4) yang lolos:
+-- 133.3333.
+-- ---------------------------------------------------------------------------
+select tes_jadi('55555555-5555-5555-5555-555555555555');
+select public.catat_pembelian_bean('Toraja Lot Agustus', 'Koeslan', 'washed',
+                                   current_date - 3, 750, 100000, 603)
+  as lot_id2 \gset
+reset role;
+
+select is( (select harga_satuan from public.bahan_harga where bahan_id = :lot_id2),
+           133.3333::numeric,
+           'harga per gram = 100000 / 750, disimpan apa adanya sebagai 133.3333' );
+
+-- kas_gerakan.jumlah ditulis dari -p_harga_total LANGSUNG di migration, bukan
+-- diturunkan ulang dari harga_satuan x gram (133.3333 x 750 = 99999.975, BUKAN
+-- 100000). Test ini mengunci properti itu: siapa pun yang nanti
+-- "menyederhanakan" penulisan kas supaya dihitung ulang dari harga per gram
+-- akan membuat test ini merah karena selisih pembulatan 2,5 sen akan bocor
+-- ke ledger kas.
+select is(
+  (select jumlah from public.kas_gerakan
+   where wadah_id = 603 and ref_tabel = 'bahan' and ref_id = :lot_id2),
+  -100000::numeric,
+  'kas berkurang persis 100000, bukan hasil kali ulang harga_satuan x gram'
 );
 
 select * from finish();
