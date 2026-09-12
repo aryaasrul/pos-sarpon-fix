@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(28);
+select plan(30);
 
 select has_function('public', 'catat_kas', 'catat_kas() ada');
 select has_function('public', 'transfer_kas', 'transfer_kas() ada');
@@ -110,14 +110,14 @@ select is( (select jumlah from public.kas_gerakan where id = :modal_id), 200000:
 select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
   $$ select public.catat_kas(605, 'kategori_ngarang', 1000, null) $$,
-  'P0007', null, 'catat_kas menolak kategori yang tidak dikenal'
+  'P0011', null, 'catat_kas menolak kategori yang tidak dikenal'
 );
 reset role;
 
 select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
   $$ select public.catat_kas(605, 'transfer', 1000, null) $$,
-  'P0008', null, 'catat_kas menolak kategori transfer, harus lewat transfer_kas()'
+  'P0012', null, 'catat_kas menolak kategori transfer, harus lewat transfer_kas()'
 );
 reset role;
 
@@ -125,6 +125,19 @@ select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
   $$ select public.catat_kas(605, 'sewa', 0, null) $$,
   'P0004', null, 'catat_kas menolak jumlah nol/negatif'
+);
+reset role;
+
+-- Role authenticated tanpa klaim sub (auth.uid() NULL) HARUS ditolak juga --
+-- ini yang membuktikan `is distinct from 'owner'` benar-benar diperlukan.
+-- Untuk peran non-null manapun (mis. 'kasir'), `<> 'owner'` dan
+-- `is distinct from 'owner'` berperilaku identik, jadi test kasir di bawah
+-- TIDAK membuktikan null-safety-nya; hanya test tanpa sub ini yang bisa.
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select public.catat_kas(605, 'sewa', 1000, null) $$,
+  '42501', null, 'catat_kas menolak pemanggil tanpa auth.uid() (bukan hanya bukan-owner)'
 );
 reset role;
 
@@ -149,6 +162,17 @@ select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
   $$ select public.transfer_kas(604, 605, 0, null) $$,
   'P0004', null, 'transfer_kas menolak jumlah nol/negatif'
+);
+reset role;
+
+-- Sama seperti catat_kas() di atas: peran non-null manapun berperilaku sama
+-- di bawah `<>` maupun `is distinct from`, jadi hanya pemanggil TANPA
+-- auth.uid() sama sekali yang bisa membuktikan null-safety guard ini.
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select public.transfer_kas(604, 605, 1000, null) $$,
+  '42501', null, 'transfer_kas menolak pemanggil tanpa auth.uid() (bukan hanya bukan-owner)'
 );
 reset role;
 

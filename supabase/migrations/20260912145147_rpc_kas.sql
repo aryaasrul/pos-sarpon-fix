@@ -12,6 +12,16 @@
 -- catat_opname() menulis koreksi stok.
 
 -- Pencatatan kas biasa: sewa, listrik, modal, prive, dll.
+--
+-- Kebijakan errcode P00xx lintas migration: kode BOLEH dipakai bersama kalau
+-- artinya SAMA di semua function (mis. P0004 = "argumen kuantitas harus
+-- positif", dipakai identik di rpc_pembelian_bean, rpc_stok_manual, dan di
+-- sini) -- tapi WAJIB unik kalau artinya beda. P0007 dan P0008 di bawah ini
+-- awalnya bentrok dengan arti lain di 20260912035600_rpc_stok_manual.sql
+-- (P0007 = fisik opname negatif, P0008 = bahan tidak ditemukan) sehingga
+-- direnumber ke P0011/P0012 -- pengecekan berikutnya yang menambah kode baru
+-- WAJIB memeriksa migration lain dulu, bukan sekadar mengambil angka
+-- berikutnya yang "kelihatan" belum dipakai di file ini.
 create function public.catat_kas(
   p_wadah_id bigint,
   p_kategori text,
@@ -34,10 +44,10 @@ begin
 
   select arah into v_arah from public.kas_kategori where kode = p_kategori;
   if v_arah is null then
-    raise exception 'Kategori % tidak dikenal', p_kategori using errcode = 'P0007';
+    raise exception 'Kategori % tidak dikenal', p_kategori using errcode = 'P0011';
   end if;
   if p_kategori = 'transfer' then
-    raise exception 'Transfer harus lewat transfer_kas()' using errcode = 'P0008';
+    raise exception 'Transfer harus lewat transfer_kas()' using errcode = 'P0012';
   end if;
   if p_jumlah <= 0 then
     raise exception 'Jumlah harus positif; arah ditentukan kategori'
