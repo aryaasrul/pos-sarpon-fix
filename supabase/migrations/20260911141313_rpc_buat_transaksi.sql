@@ -65,6 +65,19 @@ begin
   -- 0. Idempotency: kasir yang menekan "bayar" dua kali atau jaringan yang
   -- mengulang request tidak boleh menghasilkan dua penjualan. Panggilan ulang
   -- mengembalikan transaksi yang sudah ada, tanpa memotong stok lagi.
+  --
+  -- Semantik yang dipilih: p_client_request_id menandai REQUEST, bukan isi
+  -- keranjang. Kalau kunci yang sama datang lagi dengan p_items atau
+  -- p_wadah_id yang BERBEDA, yang dikembalikan tetap struk yang lama dan
+  -- keranjang baru itu TIDAK dijual -- isinya tidak dibandingkan, dan tidak
+  -- ada error. Ini trade-off baku kunci idempotency: melindungi dari
+  -- penjualan kembar lebih penting daripada melayani client yang memakai
+  -- ulang kunci, dan satu-satunya cara membedakan "retry" dari "keranjang
+  -- baru yang kuncinya salah" adalah dengan mempercayai kunci itu. Client
+  -- WAJIB membuat kunci baru untuk tiap keranjang baru; kalau tidak,
+  -- penjualannya hilang tanpa sinyal. Perilaku ini dikunci oleh test
+  -- "kunci sama dengan keranjang berbeda mengembalikan struk yang asli".
+  --
   -- Kalau dua panggilan benar-benar berbarengan, unique (client_request_id)
   -- di tabel transaksi menjadi jaring terakhir: yang kalah gagal dengan
   -- 23505, bukan membuat penjualan kembar.

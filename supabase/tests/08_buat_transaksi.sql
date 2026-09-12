@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(33);
+select plan(39);
 
 select has_function('public', 'buat_transaksi', 'buat_transaksi() ada');
 
@@ -67,20 +67,41 @@ insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
 insert into public.produk (id, nama, kategori) overriding system value
   values (822, 'Produk Tanpa Resep', 'lain');
 
+-- Produk untuk menguji rollback penjualan separuh. Bahan 935 HANYA dipakai
+-- oleh produk 824 dan produk 824 hanya dipakai oleh penjualan yang sengaja
+-- digagalkan, jadi ada/tidaknya baris stok untuk 935 adalah bukti langsung
+-- apakah gerakan stok baris pertama ikut dibatalkan.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
+  values (935, 'Bahan Uji Rollback', 'non_bean', 'pcs', true);
+insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
+  (935, 2000.0000, current_date - 30);
+insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (935, 'beli', 100);
+insert into public.produk (id, nama, kategori, margin, pembulatan) overriding system value
+  values (824, 'Uji Rollback', 'lain', 0.30, 1000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (724, 824, 1, current_date - 30);
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
+  (724, 'tetap', 935, 1);
+
 insert into public.shift (dibuka_oleh, kas_awal)
   values ('33333333-3333-3333-3333-333333333333', 0);
 
 -- ---------------------------------------------------------------------------
 -- Hak akses: buat_transaksi() adalah SECURITY DEFINER yang menembus RLS, jadi
 -- anon sama sekali tidak boleh bisa memanggilnya.
+--
+-- Hak akses diperiksa langsung ke katalog, BUKAN lewat throws_ok atas
+-- pemanggilan sebagai anon. tes_jadi_anon() tidak memasang klaim 'sub', jadi
+-- auth.uid() NULL dan badan function akan raise 'Harus login' dengan errcode
+-- 42501 — persis errcode yang dilempar PostgreSQL saat EXECUTE ditolak. Test
+-- semacam itu lolos baik revoke-nya ada maupun tidak: ia tidak membuktikan
+-- apa-apa soal grant.
 -- ---------------------------------------------------------------------------
-select tes_jadi_anon();
-select throws_ok(
-  $$ select public.buat_transaksi(
-       '[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb, 602) $$,
-  '42501', null, 'anon tidak boleh memanggil buat_transaksi()'
+select ok(
+  not has_function_privilege('anon',
+        'public.buat_transaksi(jsonb,bigint,uuid,text)', 'execute'),
+  'anon tidak punya EXECUTE di buat_transaksi()'
 );
-reset role;
 
 -- Role authenticated tanpa klaim sub (tidak ada auth.uid()) juga ditolak.
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
@@ -197,6 +218,37 @@ select is(
   (select saldo from public.v_saldo_kas where id = 602),
   15000::numeric,
   'panggilan ulang tidak menambah kas untuk kedua kalinya'
+);
+
+-- Kunci idempotency menandai REQUEST, bukan isi keranjang. Panggilan ulang
+-- dengan kunci sama tapi keranjang berbeda mengembalikan struk yang lama dan
+-- TIDAK menjual keranjang baru itu. Ini trade-off yang dipilih sadar (lihat
+-- komentar di migration); di-test di sini supaya tidak berubah diam-diam.
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select is(
+  (select (public.buat_transaksi('[{"produk_id":821,"bahan_bean_id":930,"qty":5}]'::jsonb,
+                                 602,
+                                 '44444444-4444-4444-4444-444444444444') ->> 'id')::bigint),
+  (select id from public.transaksi
+   where client_request_id = '44444444-4444-4444-4444-444444444444'),
+  'kunci sama dengan keranjang berbeda mengembalikan struk yang asli'
+);
+
+reset role;
+
+select is(
+  (select count(*) from public.transaksi
+   where client_request_id = '44444444-4444-4444-4444-444444444444')::int,
+  1,
+  'keranjang berbeda dengan kunci yang sama tidak membuat transaksi kedua'
+);
+
+select is(
+  (select count(*) from public.stok_gerakan
+   where bahan_id = 930 and jenis = 'jual')::int,
+  2,
+  'keranjang berbeda dengan kunci yang sama tidak memotong stok lagi'
 );
 
 -- ---------------------------------------------------------------------------
@@ -352,6 +404,17 @@ select is_empty(
   'panggilan yang gagal tidak meninggalkan header transaksi'
 );
 
+-- Penjualan multi-baris yang gagal di TENGAH jalan: baris pertama (produk 824)
+-- sudah menulis transaksi_item DAN gerakan stoknya, baru baris kedua (produk
+-- 822, tanpa resep) meledak. Seluruh penjualan harus lenyap — termasuk gerakan
+-- stok baris pertama yang sudah terlanjur ditulis.
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":824,"qty":1},{"produk_id":822,"qty":1}]'::jsonb,
+       602, '88888888-8888-8888-8888-888888888888') $$,
+  'P0002', null, 'penjualan gugur kalau salah satu barisnya gagal'
+);
+
 -- Lot bean yang belum punya harga: hitung_hpp() NULL -> hpp_satuan not null
 -- gagal. Biaya yang tidak diketahui tidak boleh diam-diam dianggap nol.
 select throws_ok(
@@ -366,6 +429,16 @@ reset role;
 select is_empty(
   $$ select 1 from public.stok_gerakan where bahan_id = 933 and jenis = 'jual' $$,
   'penjualan yang gagal tidak memotong stok sama sekali'
+);
+
+select is_empty(
+  $$ select 1 from public.stok_gerakan where bahan_id = 935 and jenis = 'jual' $$,
+  'gerakan stok baris pertama ikut dibatalkan saat baris kedua gagal'
+);
+
+select is_empty(
+  $$ select 1 from public.transaksi_item where produk_id = 824 $$,
+  'baris penjualan pertama ikut dibatalkan saat baris kedua gagal'
 );
 
 -- ---------------------------------------------------------------------------
