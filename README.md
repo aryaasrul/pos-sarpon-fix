@@ -81,3 +81,12 @@ Vercel auto-deploy dari branch `main`. Konfigurasi di `vercel.json`.
 - `supabase-sarpon-pos.md`: schema, RPC functions, business logic.
 - `docs/specs/`: spec perubahan besar.
 - `docs/plans/`: implementation plan perubahan besar.
+
+## Perombakan ke SvelteKit (sedang berjalan)
+
+- Spec desain: `docs/specs/2026-09-08-rombak-pos-sveltekit-design.md`
+- Audit schema produksi: `docs/audit-schema-produksi.md`
+- Plan per tahap: `docs/plans/2026-09-08-tahap-*.md`
+- Database schema baru: `supabase/` — lihat `supabase/README.md`
+
+Aplikasi vanilla JS di root masih dipakai berjualan sampai cutover.
