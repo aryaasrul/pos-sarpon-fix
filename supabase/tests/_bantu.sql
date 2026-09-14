@@ -34,6 +34,25 @@ begin
 end;
 $$;
 
+-- Ketiga helper di atas lahir di schema public. Terverifikasi lewat
+-- pg_proc.proacl bahwa Supabase TIDAK hanya memberi EXECUTE ke pseudo-role
+-- PUBLIC pada function baru -- event trigger auto-grant-nya memberi EXECUTE
+-- ke anon/authenticated/service_role secara INDIVIDUAL juga (baris proacl
+-- menunjukkan `anon=X/postgres` terpisah, bukan cuma `=X/postgres`), persis
+-- mekanisme yang sama yang melatarbelakangi tambalan Item A di migration ini
+-- untuk harga_bahan()/resep_aktif(). Revoke dari PUBLIC saja TIDAK CUKUP --
+-- dibuktikan lewat first-run test db yang gagal di sini sebelum baris anon
+-- di bawah ditambahkan (lihat task-14-report.md). Ketiganya HANYA pernah
+-- dipanggil sebagai role postgres (superuser, sebelum tes_jadi/tes_jadi_anon
+-- mengganti role), tidak pernah dipanggil oleh anon ataupun authenticated,
+-- jadi revoke dari keduanya ini tidak mematahkan test manapun.
+revoke execute on function tes_buat_pengguna(uuid, text, text) from public;
+revoke execute on function tes_jadi(uuid)                      from public;
+revoke execute on function tes_jadi_anon()                     from public;
+revoke execute on function tes_buat_pengguna(uuid, text, text) from anon, authenticated;
+revoke execute on function tes_jadi(uuid)                      from anon, authenticated;
+revoke execute on function tes_jadi_anon()                     from anon, authenticated;
+
 -- npx supabase test db menyapu semua *.sql di supabase/tests secara
 -- rekursif dan menjalankan tiap file sebagai skrip pgTAP; file yang tidak
 -- punya plan()/finish() dianggap "No plan found" dan membuat seluruh suite
