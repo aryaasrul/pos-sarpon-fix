@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(39);
+select plan(50);
 
 select has_function('public', 'buat_transaksi', 'buat_transaksi() ada');
 
@@ -82,6 +82,33 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
   values (724, 824, 1, current_date - 30);
 insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (724, 'tetap', 935, 1);
+
+-- Fixture untuk validasi slot bean. Ketiganya adalah kandidat bahan_bean_id
+-- yang HARUS ditolak, masing-masing karena alasan yang berbeda:
+--   940 'Air'        : bukan bean (jenis non_bean), nonaktif, murah (Rp 1/ml),
+--                      dan tanpa stok -- ini bahan yang dipakai eksploit nyata
+--                      untuk menjual V60 seharga 1000 alih-alih 5000;
+--   941 'Lot Habis'  : bean sah dan aktif, tapi stoknya 0 (tidak pernah ada
+--                      baris stok_gerakan masuk) -- lot yang tidak pernah
+--                      muncul di v_harga_produk;
+--   942 'Lot Pensiun': bean sah dan berstok, tapi aktif = false.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, aktif)
+  overriding system value values
+  (940, 'Air',         'non_bean', 'ml',   true,  false),
+  (941, 'Lot Habis',   'bean',     'gram', true,  true),
+  (942, 'Lot Pensiun', 'bean',     'gram', true,  false);
+insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
+  (940,   1.0000, current_date - 30),
+  (941, 150.0000, current_date - 30),
+  (942, 150.0000, current_date - 30);
+insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (942, 'beli', 500);
+-- 941 sengaja tanpa gerakan stok sama sekali.
+
+-- Kasir yang sudah dinonaktifkan. public.pengguna tidak pernah dihapus (tidak
+-- ada grant DELETE), jadi aktif = false ADALAH mekanisme offboarding-nya.
+select tes_buat_pengguna('99999999-9999-9999-9999-999999999999', 'kasirmati', 'kasir');
+update public.pengguna set aktif = false
+ where id = '99999999-9999-9999-9999-999999999999';
 
 insert into public.shift (dibuka_oleh, kas_awal)
   values ('33333333-3333-3333-3333-333333333333', 0);
@@ -439,6 +466,126 @@ select is_empty(
 select is_empty(
   $$ select 1 from public.transaksi_item where produk_id = 824 $$,
   'baris penjualan pertama ikut dibatalkan saat baris kedua gagal'
+);
+
+-- ---------------------------------------------------------------------------
+-- Validasi slot bean.
+--
+-- Sebelum penjagaan ini ada, satu-satunya batasan atas bahan_bean_id adalah FK
+-- ke bahan(id). Eksploitnya dijalankan sungguhan: V60 (slot 15 g bean, lot sah
+-- Rp 145/g) dijual dengan bahan_bean_id = 940 'Air' -- BERHASIL dengan total
+-- 1000 alih-alih 5000, bean_snapshot tertulis 'Air', dan stok 940 terdorong ke
+-- -15. bahan dan bahan_harga dua-duanya `for select using (true)` untuk
+-- authenticated, jadi tiap kasir bisa membaca semua harga dan memilih yang
+-- termurah.
+-- ---------------------------------------------------------------------------
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":940,"qty":1}]'::jsonb,
+       602, 'aaaa0001-0000-0000-0000-000000000001') $$,
+  'P0016', null, 'bahan non_bean sebagai lot bean ditolak'
+);
+
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":942,"qty":1}]'::jsonb,
+       602, 'aaaa0002-0000-0000-0000-000000000002') $$,
+  'P0016', null, 'lot bean yang sudah dinonaktifkan ditolak'
+);
+
+-- bahan_bean_id yang sama sekali tidak ada: dulu baru meledak sebagai 23503
+-- dari FK transaksi_item, setelah header dan sebagian barisnya ditulis.
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":999999,"qty":1}]'::jsonb,
+       602, 'aaaa0003-0000-0000-0000-000000000003') $$,
+  'P0016', null, 'bahan_bean_id yang tidak ada di tabel bahan ditolak'
+);
+
+-- Resep berslot bean tapi client tidak memilih lot. Dulu "kebetulan" ditolak
+-- oleh hpp_satuan not null (23502) dengan pesan yang tidak menjelaskan apa-apa.
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"qty":1}]'::jsonb,
+       602, 'aaaa0004-0000-0000-0000-000000000004') $$,
+  'P0016', null, 'produk berslot bean tanpa bahan_bean_id ditolak dengan pesan jelas'
+);
+
+-- Lot bean sah dan aktif tapi stoknya nol: ditolak, dengan errcode SENDIRI --
+-- artinya beda dari "lot tidak sah", dan jalan keluarnya pun beda (pilih lot
+-- lain / catat pembelian, bukan muat ulang menu).
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":941,"qty":1}]'::jsonb,
+       602, 'aaaa0005-0000-0000-0000-000000000005') $$,
+  'P0018', null, 'lot bean yang stoknya habis ditolak'
+);
+
+reset role;
+
+-- Inti dari eksploit: tanpa validasi, penolakan-penolakan di atas justru
+-- BERHASIL dan memotong stok bahan yang salah sampai negatif.
+select is_empty(
+  $$ select 1 from public.stok_gerakan
+      where bahan_id in (940, 941, 942) and jenis = 'jual' $$,
+  'tidak satu pun lot bean tak sah terpotong stoknya'
+);
+
+select is_empty(
+  $$ select 1 from public.transaksi
+      where client_request_id in ('aaaa0001-0000-0000-0000-000000000001',
+                                  'aaaa0002-0000-0000-0000-000000000002',
+                                  'aaaa0003-0000-0000-0000-000000000003',
+                                  'aaaa0004-0000-0000-0000-000000000004',
+                                  'aaaa0005-0000-0000-0000-000000000005') $$,
+  'penolakan slot bean tidak meninggalkan header transaksi'
+);
+
+-- Resep-lah yang berwenang, bukan client: produk tanpa slot bean yang dikirimi
+-- bahan_bean_id tidak boleh menyimpan snapshot bean yang tidak ada di resepnya.
+select tes_jadi('33333333-3333-3333-3333-333333333333');
+select lives_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":823,"bahan_bean_id":930,"qty":1}]'::jsonb,
+       602, 'aaaa0006-0000-0000-0000-000000000006') $$,
+  'produk tanpa slot bean tetap terjual walau client mengirim bahan_bean_id'
+);
+reset role;
+
+select results_eq(
+  $$ select bahan_bean_id, bean_snapshot from public.transaksi_item
+      where transaksi_id = (select id from public.transaksi
+                            where client_request_id
+                                  = 'aaaa0006-0000-0000-0000-000000000006') $$,
+  $$ values (null::bigint, null::text) $$,
+  'bahan_bean_id kiriman client diabaikan untuk produk tanpa slot bean'
+);
+
+-- ---------------------------------------------------------------------------
+-- Pengguna yang dinonaktifkan tidak boleh menulis penjualan.
+--
+-- Penjagaan lama hanya memeriksa auth.uid() is null, jadi ia lolos: kasir
+-- nonaktif benar-benar mendapat nomor struk, potongan stok, dan baris kas --
+-- sementara catat_opname() pada pengguna yang SAMA menolaknya. Karena
+-- public.pengguna tidak punya grant DELETE, aktif = false adalah satu-satunya
+-- cara memberhentikan orang, dan jalur tulis paling bernilai justru yang
+-- mengabaikannya.
+-- ---------------------------------------------------------------------------
+select tes_jadi('99999999-9999-9999-9999-999999999999');
+select throws_ok(
+  $$ select public.buat_transaksi(
+       '[{"produk_id":820,"bahan_bean_id":930,"qty":1}]'::jsonb,
+       602, 'bbbb0001-0000-0000-0000-000000000001') $$,
+  '42501', null, 'pengguna yang dinonaktifkan ditolak buat_transaksi()'
+);
+reset role;
+
+select is_empty(
+  $$ select 1 from public.transaksi
+      where client_request_id = 'bbbb0001-0000-0000-0000-000000000001' $$,
+  'penjualan oleh pengguna nonaktif tidak meninggalkan apa pun'
 );
 
 -- ---------------------------------------------------------------------------

@@ -51,8 +51,25 @@ declare
   v_item_id   bigint;
   v_baris     record;
   v_bean_nama text;
+  v_bean_row  public.bahan%rowtype;
+  v_bean_stok numeric;
+  v_slot_bean boolean;
 begin
-  if v_uid is null then
+  -- Penjagaan identitas memakai privat.peran_saya(), BUKAN sekadar
+  -- `v_uid is null`. peran_saya() adalah `where id = auth.uid() and aktif`,
+  -- jadi ia menolak dua hal sekaligus: pemanggil tanpa klaim sub (auth.uid()
+  -- NULL) DAN pengguna yang barisnya sudah dinonaktifkan. Keduanya penting:
+  -- public.pengguna sengaja TIDAK diberi hak DELETE ke authenticated (lihat
+  -- 20260912154519_kunci_hak_akses.sql) karena pengguna tidak pernah dihapus,
+  -- hanya dinonaktifkan -- `aktif = false` ITULAH mekanisme offboarding.
+  -- Versi sebelumnya di sini hanya memeriksa auth.uid(), sehingga kasir yang
+  -- sudah dinonaktifkan tetap bisa menulis penjualan (terbukti langsung: ia
+  -- mendapat nomor struk, potongan stok, dan baris kas) padahal RPC lain --
+  -- catat_opname(), catat_keluar_stok(), tutup_kasir_harian(), catat_kas(),
+  -- transfer_kas(), catat_pembelian_bean(), batalkan_transaksi() -- semuanya
+  -- sudah menolaknya. Jalur tulis bernilai paling tinggi justru jalur yang
+  -- paling longgar. v_uid tetap dipakai untuk mengisi kolom dicatat_oleh.
+  if privat.peran_saya() is null then
     raise exception 'Harus login' using errcode = '42501';
   end if;
 
@@ -120,6 +137,85 @@ begin
       raise exception 'Produk % (%) belum punya resep yang berlaku pada %',
         v_produk.id, v_produk.nama, v_trx.terjadi_pada::date
         using errcode = 'P0002';
+    end if;
+
+    -- -----------------------------------------------------------------------
+    -- Validasi slot bean. Sebelum ini satu-satunya batasan atas bahan_bean_id
+    -- adalah FK ke bahan(id): tidak ada pemeriksaan bahwa ia BEAN, bahwa ia
+    -- AKTIF, atau bahwa ia masih ada isinya. Akibatnya kasir bisa mengirim id
+    -- bahan apa pun. Terbukti langsung: produk berslot 15 g bean dengan lot
+    -- sah Rp 145/g dijual dengan bahan_bean_id sebuah baris 'Air' (jenis
+    -- non_bean, aktif = false, Rp 1/ml, stok 0) -- penjualan BERHASIL dengan
+    -- total 1000 alih-alih 3000, bean_snapshot tertulis 'Air', dan stok bahan
+    -- itu terdorong ke -15. bahan maupun bahan_harga keduanya
+    -- `for select using (true)` dan di-grant ke authenticated, jadi setiap
+    -- kasir bisa membaca seluruh harga dan memilih yang paling murah.
+    --
+    -- Ini bukan cuma soal penyalahgunaan yang disengaja. v_harga_produk
+    -- menyaring lot ke `aktif and stok > 0`, jadi papan menunya benar -- tapi
+    -- lot yang habis di tengah shift meninggalkan id basi di keranjang yang
+    -- sudah terbuka, dan tanpa penjagaan ini RPC menjualnya ke stok negatif.
+    -- Resep-lah yang berwenang menentukan apakah ada slot bean, bukan client.
+    -- -----------------------------------------------------------------------
+    v_slot_bean := exists (
+      select 1 from public.resep_baris rb
+      where rb.resep_versi_id = v_versi and rb.peran = 'bean'
+    );
+
+    if v_slot_bean then
+      -- Resep butuh bean tapi client tidak memilih lot. Sebelumnya kasus ini
+      -- "kebetulan" benar: hitung_hpp() mengembalikan NULL dan kolom
+      -- hpp_satuan not null menolak insert dengan 23502 -- penolakan yang
+      -- tepat lewat error yang tidak menjelaskan apa-apa ke kasir. Diangkat
+      -- jadi error eksplisit; artinya sama dengan kasus di bawah (slot bean
+      -- tidak diisi lot yang sah), jadi errcode-nya pun sama.
+      if v_bean is null then
+        raise exception 'Produk % (%) memerlukan pilihan lot bean',
+          v_produk.id, v_produk.nama using errcode = 'P0016';
+      end if;
+
+      select * into v_bean_row from public.bahan where id = v_bean;
+      if not found or v_bean_row.jenis <> 'bean' or not v_bean_row.aktif then
+        raise exception 'Bahan % bukan lot bean yang aktif', v_bean
+          using errcode = 'P0016';
+      end if;
+
+      -- KEPUTUSAN: lot bean dengan stok <= 0 DITOLAK.
+      --
+      -- Alasan memilih menolak. (1) Konsistensi dengan papan menu: spec §4.4
+      -- mendefinisikan v_harga_produk sebagai "produk × lot bean yang masih
+      -- bersisa", dan view itu menyaring `v.stok > 0`. RPC yang menerima lot
+      -- kosong berarti menerima sesuatu yang tidak pernah ditawarkan menu --
+      -- persis celah yang dipakai eksploit di atas. (2) Alasan rombak ini ada
+      -- adalah 13 dari 35 bahan bersaldo negatif; menulis 'jual' ke lot yang
+      -- sudah nol adalah cara membuat saldo negatif yang baru.
+      --
+      -- Harga yang dibayar: kasir yang lotnya habis TEPAT di tengah tuang
+      -- tidak bisa menyelesaikan penjualan dari lot itu. Itu diterima, karena
+      -- penolakannya sempit dan jalan keluarnya jelas: yang ditolak hanya lot
+      -- yang BENAR-BENAR nol, dan kasir tinggal memilih lot lain yang memang
+      -- sedang ia tuang, atau owner mencatat pembelian lot baru lewat
+      -- catat_pembelian_bean(). Penjualannya tidak hilang, cuma lot-nya harus
+      -- jujur.
+      --
+      -- Yang SENGAJA TIDAK dilakukan: menolak `stok < jumlah resep × qty`.
+      -- Lot bersisa 5 g yang dipakai menuang 15 g adalah selisih timbangan
+      -- yang wajar dan direkonsiliasi lewat catat_opname(); menolaknya berarti
+      -- menolak penjualan yang justru DITAWARKAN menu, yakni ketidakcocokan
+      -- baru antara view dan RPC. Ambangnya sengaja sama persis dengan
+      -- ambang v_harga_produk: stok > 0.
+      select stok into v_bean_stok from public.v_stok_bahan where id = v_bean;
+      if coalesce(v_bean_stok, 0) <= 0 then
+        raise exception 'Lot bean % (%) sudah habis', v_bean, v_bean_row.nama
+          using errcode = 'P0018';
+      end if;
+    else
+      -- Resep tidak punya slot bean (buku, produk 'tetap'). bahan_bean_id yang
+      -- terlanjur dikirim client dibuang di sini supaya bahan_bean_id dan
+      -- bean_snapshot pada baris penjualan tidak pernah bercerita soal bean
+      -- yang tidak ada di resepnya. hitung_hpp() memang sudah mengabaikannya,
+      -- tapi kolom snapshot-nya tidak.
+      v_bean := null;
     end if;
 
     -- Harga dan HPP DIHITUNG DI SERVER, tidak diterima dari client.
