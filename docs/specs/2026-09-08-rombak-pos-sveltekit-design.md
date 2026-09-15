@@ -4,6 +4,14 @@
 **Status:** disetujui untuk masuk tahap perencanaan implementasi
 **Audit pendahulu:** [`docs/audit-schema-produksi.md`](../audit-schema-produksi.md)
 
+> ⚠️ **Baca amandemen dulu:** [`2026-09-15-amandemen-spec-dari-tahap-0b.md`](2026-09-15-amandemen-spec-dari-tahap-0b.md)
+>
+> Eksekusi tahap 0b menemukan 15 cacat pada plan dan spec ini, termasuk dua bug Critical.
+> Beberapa hal di dokumen ini **sekarang salah** — terutama skala uang di §4.3 dan §4.8, aturan
+> `revoke ... from PUBLIC` di §6, dan hak tulis kasir di tabel ledger pada tabel akses §6.
+> Dokumen ini sengaja tidak diedit di tempat supaya jejak "apa yang dulu dikira benar" tidak
+> hilang. Jangan pakai spec ini tanpa membaca amandemennya.
+
 ---
 
 ## 1. Tujuan
