@@ -84,24 +84,44 @@ insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (724, 'tetap', 935, 1);
 
 -- Fixture untuk validasi slot bean. Ketiganya adalah kandidat bahan_bean_id
--- yang HARUS ditolak, masing-masing karena alasan yang berbeda:
---   940 'Air'        : bukan bean (jenis non_bean), nonaktif, murah (Rp 1/ml),
---                      dan tanpa stok -- ini bahan yang dipakai eksploit nyata
---                      untuk menjual V60 seharga 1000 alih-alih 5000;
---   941 'Lot Habis'  : bean sah dan aktif, tapi stoknya 0 (tidak pernah ada
---                      baris stok_gerakan masuk) -- lot yang tidak pernah
---                      muncul di v_harga_produk;
---   942 'Lot Pensiun': bean sah dan berstok, tapi aktif = false.
+-- yang HARUS ditolak, dan masing-masing sengaja hanya melanggar SATU syarat.
+--
+-- Penjagaan di buat_transaksi() berbunyi:
+--   if not found or v_bean_row.jenis <> 'bean' or not v_bean_row.aktif
+-- -- tiga klausa dalam satu kondisi. Kalau satu baris umpan melanggar dua
+-- klausa sekaligus, klausa yang satunya tidak punya mutasi pembunuh: menghapus
+-- klausa itu dari migration tidak membuat satu assertion pun merah, karena
+-- klausa tetangganya masih menangkap baris yang sama. Itu BUKAN teori --
+-- dijalankan sungguhan: dulu 940 'Air' sekaligus non_bean DAN aktif = false,
+-- dan menghapus `v_bean_row.jenis <> 'bean'` dari migration membuat seluruh
+-- suite tetap hijau (0 assertion merah dari 237). Cek "apakah ia bean" -- inti
+-- dari seluruh penjagaan ini -- praktis tidak diuji.
+--
+-- Karena itu tiap umpan dipetakan satu-lawan-satu ke satu klausa:
+--   940 'Air'        : satu-satunya cacatnya JENIS -- non_bean, tapi AKTIF dan
+--                      BERSTOK, jadi ia lolos dua klausa lain dan hanya bisa
+--                      ditolak oleh `jenis <> 'bean'`. Murah (Rp 1/ml), persis
+--                      seperti bahan yang dipakai eksploit nyata untuk menjual
+--                      V60 seharga 1000 alih-alih 5000. (Baris eksploit aslinya
+--                      kebetulan juga nonaktif; sisi "nonaktif"-nya diuji
+--                      tersendiri oleh 942, jadi di sini sengaja dibuat aktif.)
+--   941 'Lot Habis'  : bean sah dan AKTIF, satu-satunya cacatnya STOK = 0
+--                      (tidak pernah ada baris stok_gerakan masuk) -- lot yang
+--                      tidak pernah muncul di v_harga_produk;
+--   942 'Lot Pensiun': bean sah dan BERSTOK, satu-satunya cacatnya aktif=false.
+-- Klausa keempat, `not found`, diuji dengan id 999999 yang memang tidak ada.
 insert into public.bahan (id, nama, jenis, satuan, lacak_stok, aktif)
   overriding system value values
-  (940, 'Air',         'non_bean', 'ml',   true,  false),
+  (940, 'Air',         'non_bean', 'ml',   true,  true),
   (941, 'Lot Habis',   'bean',     'gram', true,  true),
   (942, 'Lot Pensiun', 'bean',     'gram', true,  false);
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
   (940,   1.0000, current_date - 30),
   (941, 150.0000, current_date - 30),
   (942, 150.0000, current_date - 30);
-insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (942, 'beli', 500);
+insert into public.stok_gerakan (bahan_id, jenis, jumlah) values
+  (940, 'beli', 500),
+  (942, 'beli', 500);
 -- 941 sengaja tanpa gerakan stok sama sekali.
 
 -- Kasir yang sudah dinonaktifkan. public.pengguna tidak pernah dihapus (tidak
@@ -472,15 +492,26 @@ select is_empty(
 -- Validasi slot bean.
 --
 -- Sebelum penjagaan ini ada, satu-satunya batasan atas bahan_bean_id adalah FK
--- ke bahan(id). Eksploitnya dijalankan sungguhan: V60 (slot 15 g bean, lot sah
--- Rp 145/g) dijual dengan bahan_bean_id = 940 'Air' -- BERHASIL dengan total
--- 1000 alih-alih 5000, bean_snapshot tertulis 'Air', dan stok 940 terdorong ke
--- -15. bahan dan bahan_harga dua-duanya `for select using (true)` untuk
--- authenticated, jadi tiap kasir bisa membaca semua harga dan memilih yang
--- termurah.
+-- ke bahan(id). Eksploitnya dijalankan sungguhan -- dan dijalankan ULANG atas
+-- fixture di file ini, dengan blok validasi dicopot dari migration, supaya
+-- angkanya bukan angka kenangan: V60 (slot 15 g bean, lot sah Rp 145/g)
+-- dijual dengan bahan_bean_id = 940 'Air' (Rp 1/ml) -- BERHASIL dengan total
+-- 2000 alih-alih 5000, bean_snapshot tertulis 'Air', dan stok 940 terdorong ke
+-- -15 g. Dengan bahan_bean_id = 942 (lot bean yang sudah dipensiunkan) juga
+-- BERHASIL, bean_snapshot 'Lot Pensiun'. bahan dan bahan_harga dua-duanya
+-- `for select using (true)` untuk authenticated, jadi tiap kasir bisa membaca
+-- semua harga dan memilih yang termurah.
+--
+-- Keempat penolakan di bawah memetakan satu-lawan-satu ke empat klausa
+-- penjagaan (jenis, aktif, not found, stok) -- lihat catatan di blok fixture
+-- soal kenapa pemetaan itu wajib satu-lawan-satu.
 -- ---------------------------------------------------------------------------
 select tes_jadi('33333333-3333-3333-3333-333333333333');
 
+-- Klausa `v_bean_row.jenis <> 'bean'`. 940 AKTIF dan BERSTOK, jadi ini
+-- satu-satunya klausa yang bisa menolaknya: hapus klausa itu dari migration
+-- dan penjualan ini BERHASIL -- assertion ini, lalu dua assertion is_empty di
+-- bawah, berubah merah.
 select throws_ok(
   $$ select public.buat_transaksi(
        '[{"produk_id":820,"bahan_bean_id":940,"qty":1}]'::jsonb,
@@ -506,11 +537,20 @@ select throws_ok(
 
 -- Resep berslot bean tapi client tidak memilih lot. Dulu "kebetulan" ditolak
 -- oleh hpp_satuan not null (23502) dengan pesan yang tidak menjelaskan apa-apa.
+--
+-- PESANNYA ikut dicocokkan, bukan cuma errcode-nya, dan itu yang membuat
+-- assertion ini punya mutasi pembunuh sendiri. Menghapus cek `v_bean is null`
+-- saja tidak akan membuat errcode berubah: lookup di bawahnya tetap `not
+-- found` untuk v_bean NULL dan tetap melempar P0016. Yang hilang justru satu-
+-- satunya hal yang berharga dari cek itu -- pesan yang memberi tahu kasir apa
+-- yang harus ia lakukan, alih-alih "Bahan  bukan lot bean yang aktif" dengan
+-- id yang kosong.
 select throws_ok(
   $$ select public.buat_transaksi(
        '[{"produk_id":820,"qty":1}]'::jsonb,
        602, 'aaaa0004-0000-0000-0000-000000000004') $$,
-  'P0016', null, 'produk berslot bean tanpa bahan_bean_id ditolak dengan pesan jelas'
+  'P0016', 'Produk 820 (V60) memerlukan pilihan lot bean',
+  'produk berslot bean tanpa bahan_bean_id ditolak dengan pesan jelas'
 );
 
 -- Lot bean sah dan aktif tapi stoknya nol: ditolak, dengan errcode SENDIRI --
