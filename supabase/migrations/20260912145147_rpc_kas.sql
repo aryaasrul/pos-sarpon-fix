@@ -22,6 +22,13 @@
 -- direnumber ke P0011/P0012 -- pengecekan berikutnya yang menambah kode baru
 -- WAJIB memeriksa migration lain dulu, bukan sekadar mengambil angka
 -- berikutnya yang "kelihatan" belum dipakai di file ini.
+--
+-- Inventaris kode yang sudah terpakai per hari ini: P0001 (ledger
+-- append-only), P0002 (prasyarat penjualan belum terpenuhi), P0003 (produk
+-- tidak ditemukan), P0004 (kuantitas harus positif), P0005, P0006, P0007,
+-- P0008, P0009, P0010 (wadah kas tidak ditemukan), P0011, P0012, P0013,
+-- P0014, P0015, P0016 (slot bean tidak diisi lot yang sah), P0017 (tanggal
+-- tutup kasir bukan hari ini, di bawah), P0018 (lot bean habis).
 create function public.catat_kas(
   p_wadah_id bigint,
   p_kategori text,
@@ -40,6 +47,15 @@ begin
   -- `is distinct from` memperlakukan NULL sebagai "bukan owner" yang tegas.
   if privat.peran_saya() is distinct from 'owner' then
     raise exception 'Hanya owner yang boleh mencatat kas' using errcode = '42501';
+  end if;
+
+  -- Wadah diperiksa lebih dulu supaya id yang salah ketik muncul sebagai
+  -- pesan yang bisa dibaca kasir, bukan sebagai 23503 "violates foreign key
+  -- constraint kas_gerakan_wadah_id_fkey" dari FK yang meledak jauh di bawah.
+  -- Artinya identik dengan penjagaan wadah di tutup_kasir_harian(), jadi
+  -- errcode-nya sengaja dipakai bersama (P0010), sesuai kebijakan di atas.
+  if not exists (select 1 from public.kas_wadah where id = p_wadah_id) then
+    raise exception 'Wadah % tidak ditemukan', p_wadah_id using errcode = 'P0010';
   end if;
 
   select arah into v_arah from public.kas_kategori where kode = p_kategori;
@@ -93,6 +109,18 @@ begin
   if p_jumlah <= 0 then
     raise exception 'Jumlah harus positif' using errcode = 'P0004';
   end if;
+  -- Kedua wadah diperiksa, bukan hanya p_dari: baris keluar ditulis lebih
+  -- dulu, jadi p_ke yang salah ketik baru meledak sebagai 23503 pada insert
+  -- KEDUA -- di dalam transaksi yang sama sehingga tidak ada baris tertinggal,
+  -- tapi dengan pesan yang tidak memberi tahu wadah mana yang salah. Sama
+  -- seperti catat_kas() di atas, arti kodenya identik dengan P0010 milik
+  -- tutup_kasir_harian().
+  if not exists (select 1 from public.kas_wadah where id = p_dari) then
+    raise exception 'Wadah % tidak ditemukan', p_dari using errcode = 'P0010';
+  end if;
+  if not exists (select 1 from public.kas_wadah where id = p_ke) then
+    raise exception 'Wadah % tidak ditemukan', p_ke using errcode = 'P0010';
+  end if;
 
   insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah, catatan,
                                   dicatat_oleh, shift_id)
@@ -125,9 +153,31 @@ declare
   v_uid     uuid := (select auth.uid());
   v_sistem  numeric;
   v_selisih numeric;
+  v_tutup   bigint;
 begin
   if privat.peran_saya() is null then
     raise exception 'Harus login' using errcode = '42501';
+  end if;
+
+  -- Hanya hari ini yang boleh ditutup.
+  --
+  -- v_sistem di bawah adalah sum() SELURUH kas_gerakan wadah ini tanpa filter
+  -- tanggal, dan baris selisih_kas yang ditulis di bawah memakai terjadi_pada
+  -- default now(). Menutup hari kemarin SETELAH penjualan hari ini masuk
+  -- karena itu menulis baris koreksi sebesar (fisik kemarin - saldo hari ini)
+  -- yang bertanggal HARI INI: saldo hari ini terseret turun sampai sama
+  -- dengan hitungan fisik kemarin, dan penjualan sehari penuh terserap diam-
+  -- diam ke dalam satu baris "selisih".
+  --
+  -- Memfilter saldo per tanggal TIDAK cukup memperbaikinya: baris selisih_kas
+  -- tetap bertanggal now() dan tetap merusak saldo hari ini. Penutupan
+  -- backdated yang benar butuh DUA hal sekaligus -- saldo yang berbatas
+  -- tanggal DAN terjadi_pada yang ikut mundur -- dan itu fitur Stage 1, bukan
+  -- tambalan. Sampai saat itu tiba, menolak lebih jujur daripada menghitung
+  -- angka yang salah.
+  if p_tanggal <> current_date then
+    raise exception 'Tutup kasir hanya untuk hari ini (%), bukan %',
+      current_date, p_tanggal using errcode = 'P0017';
   end if;
 
   select saldo into v_sistem from public.v_saldo_kas where id = p_wadah_id;
@@ -142,12 +192,19 @@ begin
   -- sendiri di sini, dibiarkan naik sebagai 23505 dari constraint.
   insert into public.tutup_kasir (tanggal, wadah_id, saldo_sistem, saldo_fisik,
                                   catatan, ditutup_oleh)
-  values (p_tanggal, p_wadah_id, v_sistem, p_saldo_fisik, p_catatan, v_uid);
+  values (p_tanggal, p_wadah_id, v_sistem, p_saldo_fisik, p_catatan, v_uid)
+  returning id into v_tutup;
 
+  -- ref_id diisi, bukan hanya ref_tabel. Baris selisih_kas adalah satu-satunya
+  -- baris ledger kas yang lahir dari ketidakcocokan uang fisik; tanpa ref_id
+  -- ia hanya bisa ditebak lewat wadah_id plus stempel waktu yang mendekati,
+  -- padahal pasangan (ref_tabel, ref_id) sudah punya indeks dan sudah jadi
+  -- konvensi baris ledger lain (buat_transaksi, catat_pembelian_bean).
+  -- Ketertelusuran baris koreksi uang layak ada sebelum uang sungguhan lewat.
   if v_selisih <> 0 then
     insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah, ref_tabel,
-                                    catatan, dicatat_oleh, shift_id)
-    values (p_wadah_id, 'selisih_kas', v_selisih, 'tutup_kasir',
+                                    ref_id, catatan, dicatat_oleh, shift_id)
+    values (p_wadah_id, 'selisih_kas', v_selisih, 'tutup_kasir', v_tutup,
             coalesce(p_catatan, 'Selisih tutup kasir'), v_uid, privat.shift_terbuka());
   end if;
 

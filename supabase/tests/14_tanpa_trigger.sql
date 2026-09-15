@@ -1,5 +1,31 @@
 begin;
-select plan(2);
+select plan(3);
+
+-- ---------------------------------------------------------------------------
+-- Penjagaan utama: SELURUH schema public, bukan daftar nama tabel.
+--
+-- Dua assertion di bawah hanya melihat empat tabel. Trigger pemotong stok
+-- yang dipasang di bahan, resep_baris, atau tutup_kasir lolos seluruhnya --
+-- padahal trigger tak tercatat yang memotong stok DI LUAR RPC persis itulah
+-- bug yang jadi alasan seluruh rombak ini ada (trg_stock_decrement_on_sale).
+-- Dibalik jadi daftar-putih: satu-satunya trigger non-internal yang boleh ada
+-- di schema public adalah dua penolak UPDATE/DELETE ledger. Apa pun yang
+-- muncul selain itu, di tabel mana pun, membuat assertion ini merah dengan
+-- menyebut nama tabel dan trigger-nya.
+--
+-- tgisinternal difilter karena Postgres membuat constraint trigger internal
+-- untuk setiap foreign key; tanpa filter itu assertion ini merah palsu.
+-- ---------------------------------------------------------------------------
+select is(
+  (select coalesce(string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname), '')
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public'
+     and not t.tgisinternal),
+  'kas_gerakan.kas_gerakan_append_only, stok_gerakan.stok_gerakan_append_only',
+  'satu-satunya trigger di schema public adalah dua penolak UPDATE/DELETE ledger'
+);
 
 -- Bug produksi 2026-09: trigger trg_stock_decrement_on_sale pada transaction_items
 -- berjalan bersamaan dengan pengurangan stok di dalam RPC, sehingga setiap

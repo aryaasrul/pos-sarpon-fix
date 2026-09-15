@@ -139,8 +139,79 @@ grant insert, update, delete on public.bahan, public.bahan_harga, public.produk,
                                 public.resep_versi, public.resep_baris,
                                 public.kas_wadah to authenticated;
 
-grant select on public.v_stok_bahan, public.v_saldo_kas, public.v_harga_produk
+-- v_saldo_kas SENGAJA TIDAK ADA di daftar grant ini -- perhatikan hanya dua
+-- view yang disebut.
+--
+-- Global Constraint mewajibkan setiap view memakai security_invoker, jadi
+-- sum(kas_gerakan) di dalam v_saldo_kas berjalan di bawah policy
+-- kas_gerakan_baca milik si pembaca. Untuk kasir policy itu mempersempit
+-- barisnya ke miliknya sendiri pada shift yang masih terbuka, sehingga
+-- view TETAP MENGEMBALIKAN SATU BARIS -- dengan angka saldo yang salah.
+-- Terbukti langsung: saldo sebenarnya Rp 1.000.000, kasir melihat 0.
+--
+-- Karena security_invoker itu wajib, pilihannya cuma dua: "angka salah" atau
+-- "tidak boleh melihat". View uang yang menjawab dengan angka karangan lebih
+-- berbahaya daripada view yang menolak menjawab -- angka 0 itu tidak terlihat
+-- seperti error, dan kasir akan memakainya untuk menghitung setoran. Maka
+-- grant-nya dicabut untuk authenticated dan tidak dikembalikan.
+--
+-- Satu-satunya pemakai sah view ini adalah tutup_kasir_harian(), yang
+-- SECURITY DEFINER dan berjalan sebagai pemilik view -- grant authenticated
+-- tidak berpengaruh padanya (dikunci oleh test 11_kas_rpc.sql yang
+-- memanggilnya sebagai authenticated dan tetap mendapat saldo penuh).
+-- Kalau Stage 1 benar-benar butuh saldo yang terlihat kasir, jawabannya
+-- datang lewat RPC SECURITY DEFINER seperti semua jawaban soal uang yang
+-- lain -- bukan dengan mengembalikan grant ini.
+grant select on public.v_stok_bahan, public.v_harga_produk
   to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Default privileges: revoke di atas bersifat SEKALI JALAN atas daftar nama
+-- objek yang ada HARI INI. Yang memberi anon privilege penuh sebenarnya bukan
+-- grant per objek melainkan ALTER DEFAULT PRIVILEGES milik Supabase, yang
+-- masih terpasang: pg_default_acl di schema public berbunyi anon=arwdDxtm
+-- untuk tabel, anon=X untuk function, anon=rwU untuk sequence. Artinya setiap
+-- objek BARU yang dibuat Stage 1 lahir dengan anon memegang segalanya lagi,
+-- dan lockdown ini harus diingat ulang setiap kali -- yang berarti cepat atau
+-- lambat terlupakan. Dicabut di sumbernya.
+--
+-- `on tables` mencakup VIEW juga (pg_default_acl memakai defaclobjtype 'r'
+-- untuk keduanya) -- itu penting karena guard katalog di tests/13_hak_akses.sql
+-- sebelumnya hanya menyaring relkind = 'r', sehingga sebuah view Stage 1 akan
+-- mewarisi anon=arwdDxtm tanpa satu pun test berubah merah. Filter itu ikut
+-- diperlebar ke ('r','v','m','p').
+--
+-- AMAN TERHADAP APLIKASI LAMA: ALTER DEFAULT PRIVILEGES hanya berlaku untuk
+-- objek yang DIBUAT SETELAH ini; ia tidak menyentuh satu pun grant pada tabel
+-- yang sudah ada. Tabel aplikasi lama (transactions, ingredients, dst.) yang
+-- masih dipakai berjualan sampai cutover karena itu tidak terpengaruh sama
+-- sekali -- dan memang tidak ada `revoke` atas tabel lama di migration ini.
+-- ---------------------------------------------------------------------------
+alter default privileges in schema public revoke all on tables    from anon;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke all on functions from anon;
+
+-- SISA LUBANG YANG DIKETAHUI, untuk FUNCTION saja -- dicatat, bukan ditambal
+-- diam-diam. Baris `on functions from anon` di atas benar-benar bekerja
+-- (entri anon hilang dari pg_default_acl dan dari proacl function baru), TAPI
+-- PostgreSQL sendiri memberi EXECUTE ke pseudo-role PUBLIC pada setiap
+-- function baru, dan anon mewarisi PUBLIC. Diverifikasi langsung: function
+-- yang baru dibuat setelah ketiga baris di atas tetap berisi `=X/postgres`
+-- dan has_function_privilege('anon', ...) tetap true.
+--
+-- Menutupnya TIDAK BISA lewat bentuk berbatas schema: get_user_default_acl()
+-- memulai dari acldefault() lalu me-merge entri per-schema di atasnya, jadi
+-- `alter default privileges IN SCHEMA public revoke ... from public` tidak
+-- mengubah apa pun (dicoba, tidak berefek). Yang bekerja hanya bentuk GLOBAL
+-- tanpa `in schema` -- dan itu mengubah perilaku untuk SEMUA schema milik
+-- role postgres, termasuk privat dan apa pun yang ditambah Stage 1. Perubahan
+-- sekluas itu bukan keputusan yang boleh diambil sambil lalu di sini.
+--
+-- Sampai keputusan itu diambil, penjaganya adalah guard katalog di
+-- tests/13_hak_akses.sql: ia memeriksa SETIAP function di schema public dan
+-- berubah merah -- menyebut nama function-nya -- begitu ada satu yang bisa
+-- dipanggil anon. Konvensi "revoke dari public, revoke dari anon, lalu grant
+-- eksplisit" yang dipakai seluruh migration di sini tetap wajib.
 
 -- ---------------------------------------------------------------------------
 -- Item A carry-forward: dua function ini ditulis sebelum aturan "revoke dari

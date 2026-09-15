@@ -108,4 +108,10 @@ create policy tutup_kasir_kelola on public.tutup_kasir
   for all to authenticated
   using ( privat.peran_saya() = 'owner' ) with check ( privat.peran_saya() = 'owner' );
 
+-- Grant ini DICABUT lagi dan TIDAK dikembalikan oleh
+-- 20260912154519_kunci_hak_akses.sql: karena view wajib security_invoker,
+-- sum() di dalamnya berjalan di bawah kas_gerakan_baca dan memberi kasir
+-- angka saldo yang salah alih-alih menolak. Alasan lengkapnya ada di
+-- migration itu. Baris ini dipertahankan mengikuti pola migration lain
+-- (tiap migration memberi grant naif, lockdown yang jadi otoritas akhir).
 grant select on public.v_saldo_kas to authenticated;

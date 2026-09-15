@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(30);
+select plan(39);
 
 select has_function('public', 'catat_kas', 'catat_kas() ada');
 select has_function('public', 'transfer_kas', 'transfer_kas() ada');
@@ -40,11 +40,18 @@ insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
 
 select tes_jadi('77777777-7777-7777-7777-777777777777');
 select public.transfer_kas(604, 605, 400000, 'setor ke bank');
+-- reset role WAJIB sebelum membaca v_saldo_kas: grant SELECT-nya sudah
+-- dicabut dari authenticated (lihat 20260912154519_kunci_hak_akses.sql --
+-- view itu security_invoker, jadi untuk kasir ia akan menjawab dengan saldo
+-- yang salah alih-alih menolak). Pembacaan verifikasi di test dilakukan
+-- sebagai postgres.
+reset role;
 
 select is( (select saldo from public.v_saldo_kas where id = 604), 600000::numeric,
            'wadah asal berkurang' );
 select is( (select saldo from public.v_saldo_kas where id = 605), 400000::numeric,
            'wadah tujuan bertambah' );
+select tes_jadi('77777777-7777-7777-7777-777777777777');
 select is( (select count(*) from public.kas_gerakan
             where kategori_kode = 'transfer' and pasangan_id is not null)::int,
            1, 'kedua baris transfer saling menunjuk lewat pasangan_id' );
@@ -58,6 +65,23 @@ select is( (select selisih from public.tutup_kasir where wadah_id = 604),
 
 select is( (select saldo from public.v_saldo_kas where id = 604), 595000::numeric,
            'setelah tutup, saldo sistem sama dengan hasil hitung fisik' );
+
+-- tutup_kasir_harian() dipanggil di atas SEBAGAI authenticated, sesudah grant
+-- SELECT v_saldo_kas dicabut dari role itu. Ia tetap membaca saldo PENUH
+-- (600.000) karena SECURITY DEFINER berjalan sebagai pemilik view -- grant
+-- authenticated tidak menyentuhnya. Inilah yang membuat pencabutan grant itu
+-- aman: satu-satunya pemakai sah view tidak bergantung padanya.
+select is( (select saldo_sistem from public.tutup_kasir where wadah_id = 604),
+           600000::numeric,
+           'tutup_kasir_harian tetap membaca saldo penuh walau grant view dicabut' );
+
+-- Baris koreksi uang harus bisa dijoin balik ke penutupan yang melahirkannya.
+select is(
+  (select g.ref_id from public.kas_gerakan g
+    where g.wadah_id = 604 and g.kategori_kode = 'selisih_kas'),
+  (select t.id from public.tutup_kasir t where t.wadah_id = 604),
+  'baris selisih_kas menunjuk balik ke baris tutup_kasir lewat ref_id'
+);
 
 -- ---------------------------------------------------------------------------
 -- tutup_kasir_harian: arah selisih SEBALIKNYA -- fisik LEBIH BANYAK dari
@@ -224,6 +248,61 @@ select throws_ok(
   '23505', null, 'tutup_kasir_harian menolak penutupan kedua untuk tanggal+wadah yang sama'
 );
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- tutup_kasir_harian hanya untuk HARI INI.
+--
+-- v_sistem adalah sum() seluruh kas_gerakan tanpa filter tanggal, dan baris
+-- selisih_kas ditulis dengan terjadi_pada = now(). Menutup hari kemarin
+-- setelah penjualan hari ini masuk karena itu menulis satu baris koreksi yang
+-- menyeret saldo HARI INI turun sampai sama dengan hitungan fisik KEMARIN --
+-- penjualan sehari penuh terserap diam-diam ke dalam "selisih".
+-- ---------------------------------------------------------------------------
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.tutup_kasir_harian(current_date - 1, 604, 100000, 'backdate') $$,
+  'P0017', null, 'tutup_kasir_harian menolak tanggal kemarin'
+);
+select throws_ok(
+  $$ select public.tutup_kasir_harian(current_date + 1, 604, 100000, 'besok') $$,
+  'P0017', null, 'tutup_kasir_harian menolak tanggal besok'
+);
+reset role;
+
+select is_empty(
+  $$ select 1 from public.tutup_kasir where tanggal <> current_date $$,
+  'penolakan backdate tidak meninggalkan baris tutup_kasir'
+);
+
+-- ---------------------------------------------------------------------------
+-- Wadah yang tidak ada: pesan yang bisa dibaca kasir, bukan 23503 mentah dari
+-- foreign key. Artinya identik dengan penjagaan wadah di tutup_kasir_harian(),
+-- jadi errcode-nya sengaja dipakai bersama (P0010).
+-- ---------------------------------------------------------------------------
+select tes_jadi('77777777-7777-7777-7777-777777777777');
+select throws_ok(
+  $$ select public.catat_kas(999999, 'sewa', 1000, null) $$,
+  'P0010', null, 'catat_kas menolak wadah yang tidak ada dengan pesan sendiri'
+);
+select throws_ok(
+  $$ select public.transfer_kas(999999, 605, 1000, null) $$,
+  'P0010', null, 'transfer_kas menolak wadah asal yang tidak ada'
+);
+-- p_ke yang salah dulu baru meledak pada insert KEDUA, setelah baris keluar
+-- ditulis -- di dalam transaksi yang sama sehingga tidak ada baris tertinggal,
+-- tapi dengan pesan yang tidak menyebut wadah mana yang salah.
+select throws_ok(
+  $$ select public.transfer_kas(605, 999999, 1000, null) $$,
+  'P0010', null, 'transfer_kas menolak wadah tujuan yang tidak ada'
+);
+reset role;
+
+select is(
+  (select count(*)::int from public.kas_gerakan
+    where kategori_kode = 'transfer'),
+  2,
+  'transfer yang ditolak tidak meninggalkan baris kas_gerakan separuh'
+);
 
 select * from finish();
 rollback;
