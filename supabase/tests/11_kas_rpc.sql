@@ -1,11 +1,16 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(39);
+select plan(38);
 
 select has_function('public', 'catat_kas', 'catat_kas() ada');
 select has_function('public', 'transfer_kas', 'transfer_kas() ada');
 select has_function('public', 'tutup_kasir_harian', 'tutup_kasir_harian() ada');
+-- K-3.1: signature TANPA p_tanggal. Killing mutation: siapa pun menambah
+-- kembali argumen tanggal (inilah yang membuka ulang bug §3.1) -> has_function
+-- dengan tepat 3 arg {bigint,numeric,text} menjadi false -> test merah.
+select has_function('public', 'tutup_kasir_harian', ARRAY['bigint', 'numeric', 'text'],
+  'tutup_kasir_harian signature 3-arg tanpa p_tanggal (backdate mustahil struktural)');
 
 -- ---------------------------------------------------------------------------
 -- Hak akses: ketiga RPC SECURITY DEFINER menembus RLS, jadi anon sama sekali
@@ -25,7 +30,7 @@ select ok(
 );
 select ok(
   not has_function_privilege('anon',
-        'public.tutup_kasir_harian(date,bigint,numeric,text)', 'execute'),
+        'public.tutup_kasir_harian(bigint,numeric,text)', 'execute'),
   'anon tidak punya EXECUTE di tutup_kasir_harian()'
 );
 
@@ -57,7 +62,7 @@ select is( (select count(*) from public.kas_gerakan
            1, 'kedua baris transfer saling menunjuk lewat pasangan_id' );
 
 -- tutup kasir: fisik 595.000, sistem 600.000 → selisih −5.000
-select public.tutup_kasir_harian(current_date, 604, 595000, 'kurang 5rb');
+select public.tutup_kasir_harian(604, 595000, 'kurang 5rb');
 reset role;
 
 select is( (select selisih from public.tutup_kasir where wadah_id = 604),
@@ -99,7 +104,7 @@ insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
   values (606, 'saldo_awal', 100000);
 
 select tes_jadi('77777777-7777-7777-7777-777777777777');
-select public.tutup_kasir_harian(current_date, 606, 130000, 'lebih 30rb') as selisih_606 \gset
+select public.tutup_kasir_harian(606, 130000, 'lebih 30rb') as selisih_606 \gset
 reset role;
 
 select is( :selisih_606::numeric, 30000::numeric,
@@ -214,7 +219,7 @@ reset role;
 -- ---------------------------------------------------------------------------
 select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
-  $$ select public.tutup_kasir_harian(current_date, 999999, 0, null) $$,
+  $$ select public.tutup_kasir_harian(999999, 0, null) $$,
   'P0010', null, 'tutup_kasir_harian menolak wadah yang tidak ada'
 );
 reset role;
@@ -222,7 +227,7 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok(
-  $$ select public.tutup_kasir_harian(current_date, 604, 0, null) $$,
+  $$ select public.tutup_kasir_harian(604, 0, null) $$,
   '42501', null, 'pemanggil tanpa auth.uid() ditolak oleh tutup_kasir_harian'
 );
 reset role;
@@ -231,7 +236,7 @@ reset role;
 -- (sewa) + 200000 (modal_masuk) = 550000. Fisik dilaporkan sama →
 -- selisih harus nol dan TIDAK ADA baris selisih_kas baru untuk wadah ini.
 select tes_jadi('77777777-7777-7777-7777-777777777777');
-select public.tutup_kasir_harian(current_date, 605, 550000, 'pas') as selisih_605 \gset
+select public.tutup_kasir_harian(605, 550000, 'pas') as selisih_605 \gset
 reset role;
 
 select is( :selisih_605::numeric, 0::numeric,
@@ -244,34 +249,28 @@ select is(
 
 select tes_jadi('77777777-7777-7777-7777-777777777777');
 select throws_ok(
-  $$ select public.tutup_kasir_harian(current_date, 605, 550000, 'lagi') $$,
+  $$ select public.tutup_kasir_harian(605, 550000, 'lagi') $$,
   '23505', null, 'tutup_kasir_harian menolak penutupan kedua untuk tanggal+wadah yang sama'
 );
 reset role;
 
 -- ---------------------------------------------------------------------------
--- tutup_kasir_harian hanya untuk HARI INI.
---
--- v_sistem adalah sum() seluruh kas_gerakan tanpa filter tanggal, dan baris
--- selisih_kas ditulis dengan terjadi_pada = now(). Menutup hari kemarin
--- setelah penjualan hari ini masuk karena itu menulis satu baris koreksi yang
--- menyeret saldo HARI INI turun sampai sama dengan hitungan fisik KEMARIN --
--- penjualan sehari penuh terserap diam-diam ke dalam "selisih".
+-- K-3.1 (amandemen §3.1): tanggal diambil dari server dalam WIB, bukan dari
+-- client. DB jalan di UTC; tanpa ini, tutup kasir antara 00:00-07:00 WIB
+-- membawa tanggal client satu hari di depan UTC current_date dan ditolak.
+-- p_tanggal dicabut dari signature -- backdate mustahil secara struktural
+-- (tidak ada input tanggal), jadi penjaga P0017 pensiun. Tanggal dihitung
+-- server-side: (now() AT TIME ZONE 'Asia/Jakarta')::date. now() konstan dalam
+-- transaksi, jadi angka yang ditulis di baris-baris tutup di atas cocok tepat
+-- dengan perhitungan WIB di sini. Killing mutation: ganti v_tanggal ->
+-- current_date (UTC) -> test merah saat dijalankan 17:00-23:59 UTC; di luar
+-- itu angkanya kebetulan sama, tapi perlindungan utamanya adalah struktural
+-- (signature tanpa input tanggal), bukan test ini.
 -- ---------------------------------------------------------------------------
-select tes_jadi('77777777-7777-7777-7777-777777777777');
-select throws_ok(
-  $$ select public.tutup_kasir_harian(current_date - 1, 604, 100000, 'backdate') $$,
-  'P0017', null, 'tutup_kasir_harian menolak tanggal kemarin'
-);
-select throws_ok(
-  $$ select public.tutup_kasir_harian(current_date + 1, 604, 100000, 'besok') $$,
-  'P0017', null, 'tutup_kasir_harian menolak tanggal besok'
-);
-reset role;
-
-select is_empty(
-  $$ select 1 from public.tutup_kasir where tanggal <> current_date $$,
-  'penolakan backdate tidak meninggalkan baris tutup_kasir'
+select is(
+  (select tanggal from public.tutup_kasir where wadah_id = 604),
+  (now() at time zone 'Asia/Jakarta')::date,
+  'tutup_kasir_harian menulis tanggal hari ini WIB (server-side), bukan UTC current_date'
 );
 
 -- ---------------------------------------------------------------------------
