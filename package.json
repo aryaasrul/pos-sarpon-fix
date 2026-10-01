@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "cek": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "tipe:db": "npx supabase@2.117.0 gen types typescript --local > src/lib/types/db.ts",
     "sync": "npm run build:www && npx cap sync android"
   },
   "dependencies": {
