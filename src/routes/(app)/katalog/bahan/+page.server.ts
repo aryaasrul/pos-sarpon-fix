@@ -1,0 +1,44 @@
+import { fail } from '@sveltejs/kit';
+import { daftarLotBean, daftarBahan, catatPembelianBean } from '$lib/services/bahan';
+import { daftarWadah } from '$lib/services/kasir';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals }) => {
+  const [lot, nonBean, wadah] = await Promise.all([
+    daftarLotBean(locals.supabase),
+    daftarBahan(locals.supabase, 'non_bean'),
+    daftarWadah(locals.supabase)
+  ]);
+  return { lot, nonBean, wadah };
+};
+
+export const actions: Actions = {
+  beliBean: async ({ request, locals }) => {
+    const d = await request.formData();
+    const gram = Number(d.get('gram'));
+    const hargaTotal = Number(d.get('harga_total'));
+    const nama = String(d.get('nama') ?? '').trim();
+
+    if (!nama)                            return fail(400, { pesan: 'Nama lot wajib diisi' });
+    if (!Number.isFinite(gram) || gram <= 0)
+      return fail(400, { pesan: 'Gram harus lebih dari nol' });
+    if (!Number.isFinite(hargaTotal) || hargaTotal < 0)
+      return fail(400, { pesan: 'Harga tidak valid' });
+
+    try {
+      await catatPembelianBean(locals.supabase, {
+        nama,
+        roaster:  String(d.get('roaster') ?? '') || null,
+        proses:   String(d.get('proses') ?? '') || null,
+        tglRoast: String(d.get('tgl_roast') ?? '') || null,
+        kelompok: String(d.get('kelompok') ?? '') || null,
+        gram,
+        hargaTotal,
+        wadahId: Number(d.get('wadah_id'))
+      });
+    } catch (e) {
+      return fail(400, { pesan: (e as Error).message });
+    }
+    return { pesan: 'Lot tercatat — stok dan kas sudah diperbarui', berhasil: true };
+  }
+};
