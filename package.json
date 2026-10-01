@@ -3,13 +3,33 @@
   "version": "1.0.0",
   "description": "POS Toko Terang",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "rsync -av --exclude=node_modules --exclude=android --exclude=www --exclude=package.json --exclude=package-lock.json --exclude=capacitor.config.json --exclude=.git . www/",
-    "sync": "npm run build && npx cap sync android"
+    "dev": "vite dev",
+    "build": "vite build",
+    "build:www": "rsync -av --exclude=node_modules --exclude=android --exclude=www --exclude=package.json --exclude=package-lock.json --exclude=capacitor.config.json --exclude=.git . www/",
+    "preview": "vite preview",
+    "cek": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "sync": "npm run build:www && npx cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.1",
     "@capacitor/cli": "^6.2.1",
-    "@capacitor/core": "^6.2.1"
+    "@capacitor/core": "^6.2.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.117.2"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-vercel": "^6.3.4",
+    "@sveltejs/kit": "^2.70.3",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@tailwindcss/vite": "^4.3.3",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.7.6",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6",
+    "vitest": "^5.0.3"
   }
 }

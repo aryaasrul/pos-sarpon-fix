@@ -42,3 +42,8 @@ Thumbs.db
 supabase/.branches
 supabase/.temp
 supabase/.env
+
+# SvelteKit
+.svelte-kit
+/build
+/.vercel
