@@ -37,6 +37,7 @@ export type Database = {
       bahan: {
         Row: {
           aktif: boolean
+          ambang_stok: number | null
           catatan: string | null
           dibuat_pada: string
           id: number
@@ -52,6 +53,7 @@ export type Database = {
         }
         Insert: {
           aktif?: boolean
+          ambang_stok?: number | null
           catatan?: string | null
           dibuat_pada?: string
           id?: never
@@ -67,6 +69,7 @@ export type Database = {
         }
         Update: {
           aktif?: boolean
+          ambang_stok?: number | null
           catatan?: string | null
           dibuat_pada?: string
           id?: never
@@ -120,6 +123,13 @@ export type Database = {
             columns: ["bahan_id"]
             isOneToOne: false
             referencedRelation: "v_stok_bahan"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bahan_harga_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
+            referencedRelation: "v_stok_menipis"
             referencedColumns: ["id"]
           },
         ]
@@ -349,6 +359,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "resep_baris_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
+            referencedRelation: "v_stok_menipis"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "resep_baris_resep_versi_id_fkey"
             columns: ["resep_versi_id"]
             isOneToOne: false
@@ -494,6 +511,13 @@ export type Database = {
             columns: ["bahan_id"]
             isOneToOne: false
             referencedRelation: "v_stok_bahan"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stok_gerakan_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
+            referencedRelation: "v_stok_menipis"
             referencedColumns: ["id"]
           },
           {
@@ -645,6 +669,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transaksi_item_bahan_bean_id_fkey"
+            columns: ["bahan_bean_id"]
+            isOneToOne: false
+            referencedRelation: "v_stok_menipis"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transaksi_item_produk_id_fkey"
             columns: ["produk_id"]
             isOneToOne: false
@@ -749,6 +780,16 @@ export type Database = {
       }
       v_stok_bahan: {
         Row: {
+          id: number | null
+          nama: string | null
+          satuan: string | null
+          stok: number | null
+        }
+        Relationships: []
+      }
+      v_stok_menipis: {
+        Row: {
+          ambang_stok: number | null
           id: number | null
           nama: string | null
           satuan: string | null
