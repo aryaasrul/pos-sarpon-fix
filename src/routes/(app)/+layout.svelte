@@ -8,6 +8,7 @@
     { href: '/katalog/produk', label: 'Katalog', owner: false },
     { href: '/stok',           label: 'Stok',    owner: false },
     { href: '/riwayat',        label: 'Riwayat', owner: false },
+    { href: '/laporan',        label: 'Laporan', owner: true  },
     { href: '/shift',          label: 'Shift',   owner: false }
   ];
 
