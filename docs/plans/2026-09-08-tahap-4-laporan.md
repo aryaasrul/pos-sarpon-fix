@@ -1,18 +1,25 @@
 # Tahap 4 — Laporan Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Disegarkan 2026-10-01** terhadap schema nyata hasil tahap 0b–3 (245 test pgTAP
+> hijau). Plan asli menulis fungsi laporan sebagai `security invoker` + `grant execute
+> to authenticated` — itu **bocor ke kasir**: kasir bisa memanggil RPC laporan langsung
+> lewat PostgREST dan mendapat angka finansial (parsial, dari RLS shift-nya sendiri).
+> Ini kelas masalah yang sama dengan `v_saldo_kas` di tahap 3 (amandemen §1.6). Maka
+> seluruh jawaban uang di tahap 4 diubah menjadi **RPC `security definer` owner-only**
+> (`peran_saya() is distinct from 'owner'` → `42501`), pola yang sama dengan
+> `saldo_kas()`. Test `16_laporan` → `17` (16 dipakai `16_ambang_stok` tahap 2).
+> `v_untung_per_lot` (view) diganti RPC `untung_per_lot()` owner-only. Task 5 (remote)
+> **DITUNDA**.
 
 **Goal:** Menjawab empat pertanyaan yang sekarang tidak bisa dijawab sistem: untung bersih sebenarnya, uang ada di mana, modal sudah balik berapa, dan lot mana yang menguntungkan. Termasuk memunculkan biaya susut yang selama ini tak terlihat.
 
-**Architecture:** Seluruh agregasi di SQL sebagai function dan view; TypeScript hanya memanggil dan menampilkan. Laba rugi dihitung berbasis akrual (HPP dari yang terjual), arus kas berbasis kas — dua pertanyaan berbeda, dua perhitungan terpisah.
+**Architecture:** Seluruh agregasi di SQL sebagai function; TypeScript hanya memanggil dan menampilkan. Laba rugi dihitung berbasis akrual (HPP dari yang terjual), arus kas berbasis kas — dua pertanyaan berbeda, dua perhitungan terpisah. **Setiap function laporan adalah `security definer` owner-only** (menembus RLS sebagai postgres, menolak kasir `42501`): laporan adalah jawaban uang, dan "uang adalah urusan owner" (amandemen §1.6, pola `saldo_kas()`).
 
 **Tech Stack:** SvelteKit 2, Svelte 5, TypeScript, Tailwind 4, PostgreSQL, pgTAP.
 
-**Spec:** [`docs/specs/2026-09-08-rombak-pos-sveltekit-design.md`](../specs/2026-09-08-rombak-pos-sveltekit-design.md) §4.7
+**Spec:** [`docs/specs/2026-09-08-rombak-pos-sveltekit-design.md`](../specs/2026-09-08-rombak-pos-sveltekit-design.md) §4.7 + amandemen [`2026-09-15`](../specs/2026-09-15-amandemen-spec-dari-tahap-0b.md) §1.6.
 
 **Prasyarat:** Tahap 3 selesai.
-
-> **Catatan:** plan ini ditulis sebelum tahap 1–3 dikerjakan. Segarkan dulu terhadap kondisi kode nyata sebelum dieksekusi.
 
 ## Global Constraints
 
@@ -21,7 +28,9 @@
 - **Transaksi yang dibatalkan dikecualikan** dari setiap laporan.
 - **`persediaan`, `ekuitas`, dan `transfer` tidak masuk laba rugi.** Hanya `pendapatan` dan `beban`.
 - **Beban dijumlahkan dengan `-sum(jumlah)`, bukan `sum(abs(jumlah))`** — kategori `selisih_kas` berarah dua arah, dan `abs()` akan salah menghitung kelebihan kas sebagai biaya.
-- **Seluruh laporan hanya untuk owner.**
+- **Seluruh laporan hanya untuk owner** — dan penegakan di **RPC** (`security definer` + guard peran), bukan cuma di loader. Loader `/laporan` 403 untuk non-owner adalah lapisan UX, bukan satu-satunya penjaga.
+- **Guard peran wajib null-safe**: `is distinct from` (amandemen §1.4).
+- **Konvensi function tahap 0b**: `security definer`, `set search_path = public, privat, pg_temp`, lalu tiga statement `revoke … from public; revoke … from anon; grant … to authenticated;` (amandemen §1.2).
 
 ---
 
@@ -30,7 +39,7 @@
 ```
 supabase/
   migrations/<ts>_laporan.sql
-  tests/16_laporan.sql
+  tests/17_laporan.sql
 src/lib/services/laporan.ts
 src/routes/(app)/laporan/
   +page.svelte  +page.server.ts          # laba rugi + arus kas
@@ -39,33 +48,175 @@ src/routes/(app)/laporan/
 
 ---
 
-### Task 1: Function dan view laporan
+### Task 1: Function laporan (SECURITY DEFINER owner-only) + pgTAP
 
 **Files:**
-- Create: `supabase/migrations/<ts>_laporan.sql`
-- Create: `supabase/tests/16_laporan.sql`
+- Create: `supabase/migrations/<ts>_laporan.sql` (lewat `supabase migration new laporan`)
+- Create: `supabase/tests/17_laporan.sql`
 
 **Interfaces:**
 - Consumes: `transaksi`, `transaksi_item`, `kas_gerakan`, `kas_kategori`, `stok_gerakan`, `harga_bahan()`
-- Produces:
-  - `public.nilai_susut(p_dari date, p_sampai date) returns numeric`
-  - `public.laporan_laba_rugi(p_dari date, p_sampai date)` → `(pendapatan, hpp_terjual, laba_kotor, beban, susut, laba_bersih)`
-  - `public.laporan_arus_kas(p_dari date, p_sampai date)` → `(kode, nama, tipe_akun, total)`
-  - `public.v_untung_per_lot(lot_id, nama, pendapatan, hpp, laba, gelas, susut_gram)`
+- Produces (semua `security definer`):
+  - `public.nilai_susut(p_dari date, p_sampai date) returns numeric` — **internal** (tidak di-grant ke authenticated; dipanggil `laporan_laba_rugi` yang jalan sebagai postgres)
+  - `public.laporan_laba_rugi(p_dari date, p_sampai date)` → `(pendapatan, hpp_terjual, laba_kotor, beban, susut, laba_bersih)` — owner-only
+  - `public.laporan_arus_kas(p_dari date, p_sampai date)` → `(kode, nama, tipe_akun, total)` — owner-only
+  - `public.untung_per_lot()` → `(lot_id, nama, kelompok, pendapatan, hpp, laba, gelas, susut_gram)` — owner-only (menggantikan view `v_untung_per_lot`)
 
-- [ ] **Step 1: Tulis test yang gagal**
+> Mengapa `security definer` bukan `security invoker`: laporan adalah jawaban uang. Dengan
+> `security invoker` + `grant authenticated`, kasir bisa memanggil RPC lewat PostgREST
+> dan mendapat angka parsial dari RLS shift-nya — bocor. `security definer` + guard
+> owner menolak kasir `42501` dan menghitung sebagai postgres (angka penuh, benar).
 
-`supabase/tests/16_laporan.sql`:
+- [ ] **Step 1: Tulis test yang gagal (RED)** — `supabase/tests/17_laporan.sql` →
+  `supabase test db` merah (function belum ada).
+- [ ] **Step 2: Tulis migration (GREEN)** — `supabase migration new laporan`, tulis
+  function di bawah, lalu `supabase db reset && supabase test db` hijau.
+
+`supabase/migrations/<ts>_laporan.sql`:
+
+```sql
+-- Nilai rupiah dari bean yang hilang tanpa penjualan: waste, sample, dan
+-- selisih opname yang negatif. Angka ini tidak pernah terlihat di sistem lama.
+-- INTERNAL: security definer tapi TIDAK di-grant ke authenticated — hanya
+-- dipanggil laporan_laba_rugi (yang jalan sebagai postgres). Kasir tidak bisa
+-- memanggil langsung.
+create function public.nilai_susut(p_dari date, p_sampai date)
+returns numeric
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(sum(
+    abs(g.jumlah) * coalesce(public.harga_bahan(g.bahan_id, g.terjadi_pada::date), 0)
+  ), 0)
+  from public.stok_gerakan g
+  where g.terjadi_pada::date between p_dari and p_sampai
+    and (g.jenis in ('waste','sample') or (g.jenis = 'opname' and g.jumlah < 0))
+$$;
+revoke execute on function public.nilai_susut(date, date) from public;
+revoke execute on function public.nilai_susut(date, date) from anon;
+-- sengaja TIDAK di-grant ke authenticated
+
+-- Laba rugi berbasis akrual: HPP dari yang TERJUAL, bukan dari yang DIBELI.
+-- persediaan, ekuitas, dan transfer sengaja tidak ikut. Owner-only.
+create function public.laporan_laba_rugi(p_dari date, p_sampai date)
+returns table (
+  pendapatan  numeric,
+  hpp_terjual numeric,
+  laba_kotor  numeric,
+  beban       numeric,
+  susut       numeric,
+  laba_bersih numeric
+)
+language plpgsql stable security definer set search_path = public, privat, pg_temp as $$
+begin
+  if privat.peran_saya() is distinct from 'owner' then
+    raise exception 'Laporan hanya untuk owner' using errcode = '42501';
+  end if;
+  return query
+    with jual as (
+      select coalesce(sum(ti.total), 0)               as pendapatan,
+             coalesce(sum(ti.hpp_satuan * ti.qty), 0) as hpp
+      from public.transaksi_item ti
+      join public.transaksi t on t.id = ti.transaksi_id
+      where t.dibatalkan_pada is null
+        and t.terjadi_pada::date between p_dari and p_sampai
+    ),
+    bbn as (
+      -- -sum(jumlah), BUKAN sum(abs(jumlah)): selisih_kas berarah dua arah.
+      select -coalesce(sum(k.jumlah), 0) as beban
+      from public.kas_gerakan k
+      join public.kas_kategori kk on kk.kode = k.kategori_kode
+      where kk.tipe_akun = 'beban'
+        and k.terjadi_pada::date between p_dari and p_sampai
+    ),
+    sst as (
+      select public.nilai_susut(p_dari, p_sampai) as susut
+    )
+    select j.pendapatan, j.hpp, j.pendapatan - j.hpp, b.beban, s.susut,
+           j.pendapatan - j.hpp - b.beban - s.susut
+    from jual j, bbn b, sst s;
+end;
+$$;
+revoke execute on function public.laporan_laba_rugi(date, date) from public;
+revoke execute on function public.laporan_laba_rugi(date, date) from anon;
+grant  execute on function public.laporan_laba_rugi(date, date) to authenticated;
+
+-- Arus kas: murni gerakan uang, termasuk persediaan dan ekuitas.
+-- "Untung" dan "ada uangnya" adalah dua pertanyaan berbeda. Owner-only.
+create function public.laporan_arus_kas(p_dari date, p_sampai date)
+returns table (kode text, nama text, tipe_akun text, total numeric)
+language plpgsql stable security definer set search_path = public, privat, pg_temp as $$
+begin
+  if privat.peran_saya() is distinct from 'owner' then
+    raise exception 'Laporan hanya untuk owner' using errcode = '42501';
+  end if;
+  return query
+    select kk.kode, kk.nama, kk.tipe_akun, sum(k.jumlah)
+    from public.kas_gerakan k
+    join public.kas_kategori kk on kk.kode = k.kategori_kode
+    where k.terjadi_pada::date between p_dari and p_sampai
+    group by kk.kode, kk.nama, kk.tipe_akun
+    order by kk.tipe_akun, kk.nama;
+end;
+$$;
+revoke execute on function public.laporan_arus_kas(date, date) from public;
+revoke execute on function public.laporan_arus_kas(date, date) from anon;
+grant  execute on function public.laporan_arus_kas(date, date) to authenticated;
+
+-- Untung per lot bean — dimungkinkan karena satu lot = satu bahan dengan satu
+-- harga permanen. Owner-only. Menggantikan view v_untung_per_lot (yang bocor ke
+-- kasir karena security_invoker + grant authenticated).
+create function public.untung_per_lot()
+returns table (
+  lot_id bigint, nama text, kelompok text,
+  pendapatan numeric, hpp numeric, laba numeric,
+  gelas numeric, susut_gram numeric
+)
+language plpgsql stable security definer set search_path = public, privat, pg_temp as $$
+begin
+  if privat.peran_saya() is distinct from 'owner' then
+    raise exception 'Laporan hanya untuk owner' using errcode = '42501';
+  end if;
+  return query
+    select b.id, b.nama, b.kelompok,
+           coalesce(p.pendapatan, 0), coalesce(p.hpp, 0), coalesce(p.laba, 0),
+           coalesce(p.gelas, 0), coalesce(s.susut_gram, 0)
+    from public.bahan b
+    left join lateral (
+      select sum(ti.total)               as pendapatan,
+             sum(ti.hpp_satuan * ti.qty) as hpp,
+             sum(ti.laba)                as laba,
+             sum(ti.qty)                 as gelas
+      from public.transaksi_item ti
+      join public.transaksi t on t.id = ti.transaksi_id
+      where ti.bahan_bean_id = b.id and t.dibatalkan_pada is null
+    ) p on true
+    left join lateral (
+      select sum(abs(g.jumlah)) as susut_gram
+      from public.stok_gerakan g
+      where g.bahan_id = b.id
+        and (g.jenis in ('waste','sample') or (g.jenis = 'opname' and g.jumlah < 0))
+    ) s on true
+    where b.jenis = 'bean';
+end;
+$$;
+revoke execute on function public.untung_per_lot() from public;
+revoke execute on function public.untung_per_lot() from anon;
+grant  execute on function public.untung_per_lot() to authenticated;
+```
+
+`supabase/tests/17_laporan.sql` (TDD — RED dulu, lalu GREEN):
 
 ```sql
 begin;
-\i supabase/tests/_bantu.sql
-select plan(6);
+\set bantu_disertakan on
+\i _bantu.sql
+select plan(9);
 
 select has_function('public', 'laporan_laba_rugi', 'laporan_laba_rugi() ada');
-select has_view('public', 'v_untung_per_lot', 'view v_untung_per_lot ada');
+select has_function('public', 'laporan_arus_kas', 'laporan_arus_kas() ada');
+select has_function('public', 'untung_per_lot', 'untung_per_lot() ada');
 
 select tes_buat_pengguna('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'owner', 'owner');
+select tes_buat_pengguna('cccccccc-cccc-cccc-cccc-cccccccccccc', 'kasir2', 'kasir');
 insert into public.shift (dibuka_oleh) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
 insert into public.kas_wadah (id, nama, jenis) overriding system value
   values (620, 'Laci', 'tunai');
@@ -84,175 +235,58 @@ insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah)
   values (740, 'bean', null, 15);
 
 select tes_jadi('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+-- 2 gelas: pendapatan 6000, hpp 4350 (15×145×2), laba kotor 1650
 select public.buat_transaksi('[{"produk_id":840,"bahan_bean_id":970,"qty":2}]'::jsonb, 620);
--- HPP 15 × 145 = 2175 → jual ceil(2175 × 1.3 / 1000) × 1000 = 3000
--- 2 gelas: pendapatan 6000, hpp 4350, laba kotor 1650
-
 select public.catat_kas(620, 'sewa', 1000, 'sewa uji');           -- beban 1000
 select public.catat_kas(620, 'modal_masuk', 5000000, 'modal');    -- BUKAN pendapatan
 select public.catat_kas(620, 'prive', 200000, 'ambil pribadi');   -- BUKAN beban
-select public.catat_keluar_stok(970, 20, 'waste', 'dial-in');     -- susut 20 × 145 = 2900
+select public.catat_keluar_stok(970, 20, 'waste', 'dial-in');     -- susut 20×145 = 2900
 reset role;
 
 select is(
   (select pendapatan from public.laporan_laba_rugi(current_date - 1, current_date + 1)),
   6000::numeric, 'pendapatan hanya dari penjualan, bukan dari modal masuk'
 );
-
 select is(
   (select beban from public.laporan_laba_rugi(current_date - 1, current_date + 1)),
   1000::numeric, 'beban hanya sewa — prive tidak dihitung sebagai beban'
 );
-
 select is(
   (select susut from public.laporan_laba_rugi(current_date - 1, current_date + 1)),
   2900::numeric, 'susut 20 gram dinilai dengan harga lot'
 );
-
--- 6000 − 4350 − 1000 − 2900 = −2250
 select is(
   (select laba_bersih from public.laporan_laba_rugi(current_date - 1, current_date + 1)),
   -2250::numeric, 'laba bersih memotong beban dan susut'
 );
 
+-- Penegakan owner-only di RPC (bukan cuma loader). Killing mutation: hapus guard
+-- peran -> kasir dapat angka parsial, bukan 42501.
+select tes_jadi('cccccccc-cccc-cccc-cccc-cccccccccccc');
+select throws_ok(
+  $$ select * from public.laporan_laba_rugi(current_date - 1, current_date + 1) $$,
+  '42501', null, 'laporan_laba_rugi menolak kasir'
+);
+select throws_ok(
+  $$ select * from public.untung_per_lot() $$,
+  '42501', null, 'untung_per_lot menolak kasir'
+);
+reset role;
+
+-- Null-safe: pemanggil tanpa auth.uid() ditolak (membuktikan is distinct from).
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select * from public.laporan_arus_kas(current_date - 1, current_date + 1) $$,
+  '42501', null, 'laporan_arus_kas menolak pemanggil tanpa auth.uid() (null-safe)'
+);
+reset role;
+
 select * from finish();
 rollback;
 ```
 
-- [ ] **Step 2: Jalankan test dan pastikan gagal**
-
-Run: `npx supabase@2.117.0 test db`
-Expected: FAIL — `laporan_laba_rugi() ada` gagal.
-
-- [ ] **Step 3: Tulis migration**
-
-```bash
-npx supabase@2.117.0 migration new laporan
-```
-
-```sql
--- Nilai rupiah dari bean yang hilang tanpa penjualan: waste, sample, dan
--- selisih opname yang negatif. Angka ini tidak pernah terlihat di sistem lama —
--- bean-nya hilang dari stok tapi tidak pernah muncul sebagai biaya.
-create function public.nilai_susut(p_dari date, p_sampai date)
-returns numeric
-language sql stable security invoker set search_path = public, pg_temp as $$
-  select coalesce(sum(
-    abs(g.jumlah) * coalesce(public.harga_bahan(g.bahan_id, g.terjadi_pada::date), 0)
-  ), 0)
-  from public.stok_gerakan g
-  where g.terjadi_pada::date between p_dari and p_sampai
-    and (g.jenis in ('waste','sample') or (g.jenis = 'opname' and g.jumlah < 0))
-$$;
-
--- Laba rugi berbasis akrual: HPP dari yang TERJUAL, bukan dari yang DIBELI.
--- persediaan, ekuitas, dan transfer sengaja tidak ikut.
-create function public.laporan_laba_rugi(p_dari date, p_sampai date)
-returns table (
-  pendapatan  numeric,
-  hpp_terjual numeric,
-  laba_kotor  numeric,
-  beban       numeric,
-  susut       numeric,
-  laba_bersih numeric
-)
-language sql stable security invoker set search_path = public, pg_temp as $$
-  with jual as (
-    select coalesce(sum(ti.total), 0)                  as pendapatan,
-           coalesce(sum(ti.hpp_satuan * ti.qty), 0)    as hpp
-    from public.transaksi_item ti
-    join public.transaksi t on t.id = ti.transaksi_id
-    where t.dibatalkan_pada is null
-      and t.terjadi_pada::date between p_dari and p_sampai
-  ),
-  bbn as (
-    -- -sum(jumlah), BUKAN sum(abs(jumlah)): kategori selisih_kas berarah dua arah,
-    -- dan abs() akan salah menghitung kelebihan kas sebagai biaya.
-    select -coalesce(sum(k.jumlah), 0) as beban
-    from public.kas_gerakan k
-    join public.kas_kategori kk on kk.kode = k.kategori_kode
-    where kk.tipe_akun = 'beban'
-      and k.terjadi_pada::date between p_dari and p_sampai
-  ),
-  sst as (
-    select public.nilai_susut(p_dari, p_sampai) as susut
-  )
-  select j.pendapatan,
-         j.hpp,
-         j.pendapatan - j.hpp,
-         b.beban,
-         s.susut,
-         j.pendapatan - j.hpp - b.beban - s.susut
-  from jual j, bbn b, sst s
-$$;
-
--- Arus kas: murni gerakan uang, termasuk persediaan dan ekuitas.
--- "Untung" dan "ada uangnya" adalah dua pertanyaan berbeda.
-create function public.laporan_arus_kas(p_dari date, p_sampai date)
-returns table (kode text, nama text, tipe_akun text, total numeric)
-language sql stable security invoker set search_path = public, pg_temp as $$
-  select kk.kode, kk.nama, kk.tipe_akun, sum(k.jumlah)
-  from public.kas_gerakan k
-  join public.kas_kategori kk on kk.kode = k.kategori_kode
-  where k.terjadi_pada::date between p_dari and p_sampai
-  group by kk.kode, kk.nama, kk.tipe_akun
-  order by kk.tipe_akun, kk.nama
-$$;
-
--- Untung per lot bean — dimungkinkan karena satu lot = satu bahan
--- dengan satu harga permanen.
-create view public.v_untung_per_lot with (security_invoker = true) as
-select b.id as lot_id,
-       b.nama,
-       b.kelompok,
-       coalesce(p.pendapatan, 0) as pendapatan,
-       coalesce(p.hpp, 0)        as hpp,
-       coalesce(p.laba, 0)       as laba,
-       coalesce(p.gelas, 0)      as gelas,
-       coalesce(s.susut_gram, 0) as susut_gram
-from public.bahan b
-left join lateral (
-  select sum(ti.total)               as pendapatan,
-         sum(ti.hpp_satuan * ti.qty) as hpp,
-         sum(ti.laba)                as laba,
-         sum(ti.qty)                 as gelas
-  from public.transaksi_item ti
-  join public.transaksi t on t.id = ti.transaksi_id
-  where ti.bahan_bean_id = b.id and t.dibatalkan_pada is null
-) p on true
-left join lateral (
-  select sum(abs(g.jumlah)) as susut_gram
-  from public.stok_gerakan g
-  where g.bahan_id = b.id
-    and (g.jenis in ('waste','sample') or (g.jenis = 'opname' and g.jumlah < 0))
-) s on true
-where b.jenis = 'bean';
-
-revoke execute on function public.nilai_susut(date, date)        from public;
-revoke execute on function public.laporan_laba_rugi(date, date)  from public;
-revoke execute on function public.laporan_arus_kas(date, date)   from public;
-revoke all     on public.v_untung_per_lot                        from anon;
-
-grant execute on function public.nilai_susut(date, date)         to authenticated;
-grant execute on function public.laporan_laba_rugi(date, date)   to authenticated;
-grant execute on function public.laporan_arus_kas(date, date)    to authenticated;
-grant select   on public.v_untung_per_lot                        to authenticated;
-```
-
-- [ ] **Step 4: Jalankan test dan pastikan lolos**
-
-```bash
-npx supabase@2.117.0 db reset && npx supabase@2.117.0 test db
-```
-
-Expected: PASS, 6 test di `16_laporan.sql`.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add supabase/
-git commit -m "feat(db): laporan laba rugi, arus kas, untung per lot, nilai susut"
-```
+- [ ] **Step 3: Commit** — `feat(db): laporan laba rugi, arus kas, untung per lot — owner-only`
 
 ---
 
@@ -262,13 +296,11 @@ git commit -m "feat(db): laporan laba rugi, arus kas, untung per lot, nilai susu
 - Create: `src/lib/services/laporan.ts`
 
 **Interfaces:**
-- Consumes: function dan view Task 1
+- Consumes: RPC `laporan_laba_rugi`, `laporan_arus_kas`, `untung_per_lot` (Task 1)
 - Produces:
   - `labaRugi(db, dari, sampai): Promise<LabaRugi>`
   - `arusKas(db, dari, sampai): Promise<BarisArusKas[]>`
-  - `untungPerLot(db): Promise<BarisLot[]>`
-
-- [ ] **Step 1: Tulis service**
+  - `untungPerLot(db): Promise<BarisLot[]>` — lewat RPC (bukan view)
 
 `src/lib/services/laporan.ts`:
 
@@ -319,10 +351,9 @@ export async function arusKas(
   return (data as BarisArusKas[]).map((r) => ({ ...r, total: Number(r.total) }));
 }
 
+/** Lewat RPC owner-only (bukan view — view bocor ke kasir). */
 export async function untungPerLot(db: Db): Promise<BarisLot[]> {
-  const { data, error } = await db.from('v_untung_per_lot')
-    .select('lot_id, nama, kelompok, pendapatan, hpp, laba, gelas, susut_gram')
-    .order('laba', { ascending: false });
+  const { data, error } = await db.rpc('untung_per_lot');
   if (error) throw new Error(`Gagal memuat untung per lot: ${error.message}`);
   return (data as BarisLot[]).map((r) => ({
     ...r,
@@ -332,33 +363,18 @@ export async function untungPerLot(db: Db): Promise<BarisLot[]> {
 }
 ```
 
-- [ ] **Step 2: Verifikasi**
-
-Run: `npm run tipe:db && npm run cek`
-Expected: tanpa error.
-
-- [ ] **Step 3: Commit**
-
-```bash
-git add -A
-git commit -m "feat(web): service laporan"
-```
+- [ ] **Step 2: Verifikasi** — `npm run tipe:db && npm run cek`. Tanpa error.
+- [ ] **Step 3: Commit** — `feat(web): service laporan`
 
 ---
 
-### Task 3: Halaman laporan
+### Task 3: Halaman laporan  [owner-only]
 
 **Files:**
 - Create: `src/routes/(app)/laporan/+page.svelte`, `src/routes/(app)/laporan/+page.server.ts`
 - Modify: `src/routes/(app)/+layout.svelte`
 
-**Interfaces:**
-- Consumes: `labaRugi`, `arusKas` (Task 2)
-- Produces: rute `/laporan` (owner saja)
-
-- [ ] **Step 1: Tulis loader**
-
-`src/routes/(app)/laporan/+page.server.ts`:
+- [ ] **Step 1: Tulis loader** — `src/routes/(app)/laporan/+page.server.ts`:
 
 ```ts
 import { error } from '@sveltejs/kit';
@@ -390,9 +406,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 ```
 
-- [ ] **Step 2: Tulis halaman**
-
-`src/routes/(app)/laporan/+page.svelte`:
+- [ ] **Step 2: Tulis halaman** — `src/routes/(app)/laporan/+page.svelte`:
 
 ```svelte
 <script lang="ts">
@@ -510,45 +524,21 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 </section>
 ```
 
-- [ ] **Step 3: Tambahkan menu Laporan**
-
-Di `src/routes/(app)/+layout.svelte`, sisipkan ke array `menu`:
-
-```js
-    { href: '/laporan', label: 'Laporan', owner: true },
-```
-
-Berbeda dari menu lain, entri ini `owner: true` sehingga tersembunyi bagi kasir.
-
-- [ ] **Step 4: Uji manual**
-
-Sebagai owner: buka `/laporan`. Verifikasi setoran modal **tidak** muncul di baris Pendapatan, dan prive **tidak** muncul di Biaya operasional — keduanya hanya muncul di Arus kas.
-
-Catat waste satu lot, muat ulang. Verifikasi baris Susut & waste bertambah senilai gram × harga lot.
-
-Sebagai kasir: buka `/laporan` langsung lewat URL. Verifikasi mendapat 403.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add -A
-git commit -m "feat(web): halaman laporan laba rugi & arus kas"
-```
+- [ ] **Step 3: Tambahkan menu Laporan** — di `src/routes/(app)/+layout.svelte`, sisipkan
+  `{ href: '/laporan', label: 'Laporan', owner: true }`. `owner: true` → tersembunyi bagi kasir.
+- [ ] **Step 4: Uji manual** — sebagai owner: setoran modal **tidak** di baris Pendapatan,
+  prive **tidak** di Biaya — keduanya hanya di Arus kas. Catat waste → baris Susut bertambah.
+  Sebagai kasir: `/laporan` langsung → 403 (loader) dan RPC juga `42501`.
+- [ ] **Step 5: Commit** — `feat(web): halaman laporan laba rugi & arus kas`
 
 ---
 
-### Task 4: Untung per lot
+### Task 4: Untung per lot  [owner-only]
 
 **Files:**
 - Create: `src/routes/(app)/laporan/lot/+page.svelte`, `src/routes/(app)/laporan/lot/+page.server.ts`
 
-**Interfaces:**
-- Consumes: `untungPerLot` (Task 2)
-- Produces: rute `/laporan/lot` (owner saja)
-
-- [ ] **Step 1: Tulis loader**
-
-`src/routes/(app)/laporan/lot/+page.server.ts`:
+- [ ] **Step 1: Tulis loader** — `src/routes/(app)/laporan/lot/+page.server.ts`:
 
 ```ts
 import { error } from '@sveltejs/kit';
@@ -563,9 +553,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 ```
 
-- [ ] **Step 2: Tulis halaman**
-
-`src/routes/(app)/laporan/lot/+page.svelte`:
+- [ ] **Step 2: Tulis halaman** — `src/routes/(app)/laporan/lot/+page.svelte`:
 
 ```svelte
 <script lang="ts">
@@ -635,58 +623,23 @@ export const load: PageServerLoad = async ({ locals }) => {
 </section>
 ```
 
-- [ ] **Step 3: Verifikasi**
-
-Run: `npm run cek && npm run test && npm run build`
-Expected: semua lolos.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add -A
-git commit -m "feat(web): laporan untung per lot bean"
-```
+- [ ] **Step 3: Verifikasi** — `npm run cek && npm run test && npm run build`. Semua lolos.
+- [ ] **Step 4: Commit** — `feat(web): laporan untung per lot bean`
 
 ---
 
-### Task 5: Terapkan ke remote
+### Task 5: Terapkan ke remote  ⏸ DITUNDA sampai konfirmasi pemilik
 
 **Files:** —
 
-- [ ] **Step 1: Pastikan hijau di lokal**
-
-```bash
-npx supabase@2.117.0 db reset && npx supabase@2.117.0 test db
-npm run cek && npm run test && npm run build
-```
-
-- [ ] **Step 2: Periksa dry-run lalu terapkan**
-
-```bash
-npx supabase@2.117.0 db push --dry-run
-```
-
-Keluaran harus hanya berisi function dan view laporan. Kalau ada `alter table` di luar itu, hentikan.
-
-```bash
-npx supabase@2.117.0 db push
-npx vercel deploy --prod
-```
-
-- [ ] **Step 3: Bandingkan dengan kenyataan**
-
-Buka `/laporan` untuk bulan berjalan. Bandingkan:
-- Pendapatan dengan jumlah transaksi di `/riwayat`
-- Laba bersih dengan perkiraanmu sendiri
-
-Kalau ada selisih besar, telusuri lewat Arus kas — biasanya karena ada kategori yang salah pilih saat mencatat.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add -A
-git commit -m "chore: terapkan laporan ke remote"
-```
+- [ ] **Step 1: Pastikan hijau di lokal** — `supabase db reset && supabase test db` +
+  `npm run cek && npm run test && npm run build`.
+- [ ] **Step 2: Dry-run lalu terapkan** — `supabase db push --dry-run` (harus hanya berisi
+  function laporan; kalau ada `alter table` di luar itu, hentikan). Lalu `db push` +
+  `vercel deploy --prod`.
+- [ ] **Step 3: Bandingkan dengan kenyataan** — bandingkan Pendapatan dengan jumlah
+  transaksi di `/riwayat`; kalau selisih besar, telusuri lewat Arus kas.
+- [ ] **Step 4: Commit** — `chore: terapkan laporan ke remote`
 
 ---
 
@@ -699,15 +652,12 @@ git commit -m "chore: terapkan laporan ke remote"
 - [ ] Transaksi yang dibatalkan tidak terhitung di laporan mana pun
 - [ ] Susut & waste muncul sebagai baris biaya bernilai rupiah
 - [ ] Untung per lot bisa dibaca dan angkanya masuk akal
+- [ ] Kasir yang memanggil RPC laporan langsung ditolak `42501` (bukan dapat angka parsial)
 - [ ] Kasir yang membuka `/laporan` mendapat 403
 
 ---
 
 ## Setelah tahap 4
 
-Yang tersisa di luar lima tahap ini, sesuai spec §10 — dikerjakan hanya kalau memang dibutuhkan:
-
-- Diskon
-- Stok bahan non-bean
-- Pelanggan, piutang, supplier, pembelian ber-PO, retur
-- Snapshot saldo ledger (baru relevan di ratusan ribu baris)
+Yang tersisa di luar lima tahap ini, sesuai spec §10 — dikerjakan hanya kalau dibutuhkan:
+Diskon, stok bahan non-bean, pelanggan/piutang/supplier/PO/retur, snapshot saldo ledger.
