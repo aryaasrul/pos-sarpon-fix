@@ -14,7 +14,7 @@ export async function papanMenu(db: Db): Promise<BarisMenu[]> {
     .select('produk_id, produk_nama, bahan_bean_id, bean_nama, hpp, harga_jual')
     .order('produk_nama');
   if (error) throw new Error(`Gagal memuat menu: ${error.message}`);
-  return (data as BarisMenu[]).map((b) => ({
+  return (data as BarisMenu[]).filter((b) => b.hpp !== null && b.harga_jual !== null).map((b) => ({
     ...b, hpp: Number(b.hpp), harga_jual: Number(b.harga_jual)
   }));
 }

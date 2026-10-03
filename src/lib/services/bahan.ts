@@ -7,6 +7,35 @@ export type Bahan = {
 };
 
 export type LotBean = Bahan & { stok: number; harga_satuan: number | null };
+export type BahanDenganHarga = Bahan & { harga_satuan: number | null; berlaku_dari: string | null };
+
+export function tanggalJakarta(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+export async function bahanDenganHarga(db: Db, jenis?: Bahan['jenis']): Promise<BahanDenganHarga[]> {
+  const [bahan, harga] = await Promise.all([
+    daftarBahan(db, jenis),
+    db.from('bahan_harga').select('bahan_id,harga_satuan,berlaku_dari')
+      .lte('berlaku_dari', tanggalJakarta()).order('berlaku_dari', { ascending: false })
+  ]);
+  if (harga.error) throw new Error(`Gagal memuat harga: ${harga.error.message}`);
+  const peta = new Map<number, { harga_satuan: number; berlaku_dari: string }>();
+  for (const h of harga.data ?? []) if (!peta.has(h.bahan_id)) peta.set(h.bahan_id, { harga_satuan: Number(h.harga_satuan), berlaku_dari: h.berlaku_dari });
+  return bahan.map((b) => ({ ...b, harga_satuan: peta.get(b.id)?.harga_satuan ?? null, berlaku_dari: peta.get(b.id)?.berlaku_dari ?? null }));
+}
+
+export async function simpanNonBean(db: Db, isi: {
+  id: number | null; nama: string; satuan: string; jumlahKemasan: number | null;
+  hargaTotal: number | null; berlakuDari: string;
+}): Promise<number> {
+  const { data, error } = await db.rpc('simpan_bahan_non_bean', {
+    p_bahan_id: isi.id, p_nama: isi.nama, p_satuan: isi.satuan,
+    p_jumlah_kemasan: isi.jumlahKemasan, p_harga_total: isi.hargaTotal, p_berlaku_dari: isi.berlakuDari
+  });
+  if (error) throw new Error(error.message);
+  return Number(data);
+}
 
 export async function daftarBahan(db: Db, jenis?: Bahan['jenis']): Promise<Bahan[]> {
   let q = db.from('bahan')

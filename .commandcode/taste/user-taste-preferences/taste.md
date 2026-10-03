@@ -1,0 +1,40 @@
+# User Taste Preferences
+- Communicates in Bahasa Indonesia; expects responses and code comments in Indonesian where natural. Confidence: 0.9
+- Prefers short, direct instructions (e.g. "lanjut", "lanjutkan", "biarkan dulu"). Avoids verbose preamble. Confidence: 0.85
+- Likes to discuss and review before implementation begins ("kita diskusikan dulu itu"). Prefers a planning/spec phase before coding. Confidence: 0.8
+- When review findings or issues arise, wants them written to the spec/doc first rather than silently fixed ("kalau mau ada perubahan spec ketika ada temuan2 ini tulis aja dulu"). Confidence: 0.8
+- Prefers a single spec file over multiple fragmented ones ("spec nya 1 file ya? okee setuju"). Confidence: 0.75
+- Prefers subagent-driven development: separate implement and review agents per task, with fix → re-review cycles until approval. Confidence: 0.9
+- Strong TDD discipline: always confirm RED (tests fail before implementation) then GREEN (tests pass after). This is non-negotiable. Confidence: 0.9
+- Every test assertion must have a "killing mutation" — a concrete code change that turns it red. Vacuous or unfalsifiable assertions are rejected. Confidence: 0.9
+- Prefers committing work first, then reviewing at leisure ("commit dulu semuanya, aku baca dulu"). Don't block on review to commit. Confidence: 0.8
+- Pragmatic about branch state: "biarkan dulu branch-nya, yang penting commit" — don't over-manage git state; getting changes committed takes priority. Confidence: 0.75
+- Plans may be split across multiple files if a single file would be too long, but all plan files should be written at once. Confidence: 0.7
+- Conventional commit messages with Indonesian descriptions: `feat(db): ...`, `fix(db): ...`, `test(db): ...`. Confidence: 0.9
+- Database naming: singular snake_case table names in Indonesian (e.g. `pengguna`, `shift`, `bahan`, `transaksi`). Confidence: 0.9
+- Money columns must be `numeric(14,2)`; stock quantities `numeric(14,3)`; per-unit prices `numeric(14,4)`. Confidence: 0.85
+- Primary keys: `bigint generated always as identity` by default; `uuid` when referencing `auth.users`; `text kode` for enum-like lookup tables. Confidence: 0.8
+- Functions use `security definer` with pinned `search_path`, followed by three-statement revoke/grant pattern: `revoke execute from public`, `revoke execute from anon`, `grant execute to authenticated`. Confidence: 0.9
+- Append-only ledger pattern: ledger tables (`stok_gerakan`, `kas_gerakan`) reject UPDATE/DELETE via `before update or delete` triggers; corrections are always new INSERT rows. Confidence: 0.85
+- Views use `with (security_invoker = true)` for RLS-aware aggregation. Confidence: 0.8
+- Null-safe guards: use `is distinct from` instead of `<>` for role checks against `privat.peran_saya()` to prevent NULL-bypass. Confidence: 0.85
+- Unique error codes (P0001+) per migration function, checked across all prior migrations for collisions before claiming uniqueness. Confidence: 0.8
+- `alter default privileges` to revoke future-object grants from `anon`, not just named objects. Confidence: 0.75
+- Uses Supabase CLI pinned to specific version (e.g. `npx supabase@2.117.0`). Confidence: 0.85
+- Migrations always created via `supabase migration new <name>` (CLI-generated timestamped filenames), never hand-named. Confidence: 0.8
+- pgTAP for all database tests; `supabase test db` runs the suite; `supabase db reset` for clean state. Confidence: 0.85
+- Docker must be running (`sudo systemctl start docker`) before Supabase local stack. Confidence: 0.7
+- Prefers token/API-key authentication over complex SSL or certificate setups ("ribet banget, kalau pakai key atau token"). Confidence: 0.75
+- Report files stored in `.superpowers/sdd/` (gitignored), appended across fix rounds. Confidence: 0.75
+- Migrating foundation to SvelteKit; references existing project at `~/Documents/terang-pos-office` as feature model (kasir, produk, transaksi/laporan, dashboard). Confidence: 0.7
+- Production/remote steps (`supabase db push`, `vercel deploy --prod`, Studio config) must not run without explicit owner confirmation; a phase counts as done after local verification, with the remote step annotated as deferred (e.g. "DITUNDA"). Confidence: 0.8
+- Wants plan files kept in sync with actual completion: tick off finished tasks and annotate deferred ones instead of leaving their status ambiguous. Confidence: 0.7
+- Prefers working in normal mode over formal plan mode; declined plan-mode entry even for read-only schema exploration and plan-refreshing work. Confidence: 0.65
+- Challenges assertions and claims with skepticism ("sebentar2 mana yang bilang...?"); expects answers backed by precise, traceable evidence — file paths, section numbers, line numbers, and direct quotes from source documents. Confidence: 0.8
+- When multiple pending decisions are presented with well-grounded recommendations, tends to delegate and approve all at once rather than reviewing each individually ("aku serahkan dan setuju semua"). Trusts the assistant's technical judgment when rationale is clear. Confidence: 0.65
+- When plans/specs may be stale, expects the assistant to run the actual local stack (Docker + Supabase `db reset` + `test db`) and verify real schema state before proceeding — not just read migration files. User will proactively start Docker and hand it off ("docker sudah ku aktifkan kamu jalankan DB nya lewat docker aja"). Confidence: 0.65
+- Prefers batching migration/test runs: write all migrations and tests first, then run `db reset` + `test db` once at the end with everything applied together ("tulis aja semua, nanti run migration nya barengan"), rather than running the full reset+test cycle after each individual migration. Confidence: 0.75
+- When overall direction is approved, expects all subtasks executed to completion without intermediate permission-seeking checkpoints ("oke kerjakan sampai selesai"). Don't pause to ask "continue or stop?" between tasks in a pre-approved sequence — push through and summarize at the end. Confidence: 0.8
+- When deferring a category of work (e.g. testing, manual verification), expects a clear inventory of what code/decisions remain vs. what is deferred ("tunda dulu semuanya untuk testing, berarti sekarang kurang apa?"). Provide a structured gap analysis, not just a deferral note. Confidence: 0.7
+- Values polished, professional visual UI quality — proactively reviews the rendered app and will flag it as "jelek banget" when design feels unpolished (e.g. sparse mobile-only layout on desktop, minimal palette, inconsistent font application). Functional correctness alone is not enough; expects design-level attention. Confidence: 0.75
+- Will cut off a detailed investigation mid-stream with "lupakan" and redirect to a big-picture status check ("intinya ... ini beres?"). When this happens, drop the tangent immediately and give a concise bottom-line summary of what's done vs. what remains — don't continue the dropped topic. Confidence: 0.7

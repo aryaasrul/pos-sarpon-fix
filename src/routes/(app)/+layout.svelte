@@ -1,38 +1,33 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import Ikon from '$lib/ui/Ikon.svelte';
   let { data, children } = $props();
 
-  const menu = [
-    { href: '/kasir',          label: 'Kasir',   owner: false },
-    { href: '/kas',            label: 'Kas',     owner: false },
-    { href: '/katalog/produk', label: 'Katalog', owner: false },
-    { href: '/stok',           label: 'Stok',    owner: false },
-    { href: '/riwayat',        label: 'Riwayat', owner: false },
-    { href: '/laporan',        label: 'Laporan', owner: true  },
-    { href: '/shift',          label: 'Shift',   owner: false }
-  ];
-
-  const terlihat = $derived(menu.filter((m) => !m.owner || data.peran === 'owner'));
+  const menu = $derived([
+    { href: '/kasir', label: 'Kasir', ikon: 'orders-icon', aktif: page.url.pathname === '/kasir' },
+    { href: '/katalog/produk', label: 'Katalog', ikon: 'database-icon', aktif: page.url.pathname.startsWith('/katalog') },
+    { href: data.peran === 'owner' ? '/kas' : '/kas/tutup', label: 'Kas', ikon: 'kas', aktif: page.url.pathname === '/kas' || page.url.pathname.startsWith('/kas/') },
+    { href: data.peran === 'owner' ? '/laporan' : '/riwayat', label: 'Laporan', ikon: 'laporan-icon', aktif: ['/laporan', '/riwayat'].some((r) => page.url.pathname.startsWith(r)) },
+    { href: '/dashboard', label: 'Dashboard', ikon: 'dashboard-icon', aktif: ['/dashboard', '/stok', '/shift'].some((r) => page.url.pathname === r || page.url.pathname.startsWith(`${r}/`)) }
+  ]);
 </script>
 
-<div class="flex min-h-dvh flex-col bg-stone-50 font-sans">
-  <main class="flex-1 pb-20">
+<div class="aplikasi">
+  <a class="lewati" href="#konten">Lewati ke konten</a>
+  <main id="konten" class="konten-aplikasi" tabindex="-1">
     {@render children()}
   </main>
 
-  <nav class="fixed inset-x-0 bottom-0 border-t border-stone-200 bg-white
-              pb-[env(safe-area-inset-bottom)]">
-    <ul class="mx-auto flex max-w-lg">
-      {#each terlihat as m (m.href)}
-        <li class="flex-1">
+  <nav class="navigasi" aria-label="Menu utama">
+    <ul>
+      {#each menu as m (m.href)}
+        <li>
           <a
             href={m.href}
-            class="block py-3 text-center text-sm font-medium
-                   {page.url.pathname.startsWith(m.href)
-                     ? 'text-stone-900'
-                     : 'text-stone-400'}"
+            aria-label={m.label}
+            aria-current={m.aktif ? 'page' : undefined}
           >
-            {m.label}
+            {#if m.ikon === 'kas'}<Ikon nama="kas" ukuran={24} />{:else}<img src="/icons/{m.ikon}.svg" alt="" />{/if}<span class="label-navigasi">{m.label}</span>
           </a>
         </li>
       {/each}

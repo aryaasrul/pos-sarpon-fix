@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { page } from '$app/state';
   import Tombol from '$lib/ui/Tombol.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
   import { rupiah, tanggalSingkat } from '$lib/domain/format';
@@ -21,13 +22,15 @@
 <svelte:head><title>Kas — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <h1 class="text-xl font-bold text-stone-900">Kas</h1>
+  <header><p class="label-kecil">Keuangan toko</p><h1 class="text-xl font-bold text-stone-900">Buku kas</h1><p class="keterangan-halaman">Lihat posisi uang, catat pengeluaran, dan kelola modal.</p></header>
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
   {/if}
+  {#if page.url.searchParams.get('tersimpan') === 'pengeluaran'}<Pesan jenis="sukses">Pengeluaran tercatat. Saldo kas sudah diperbarui.</Pesan>{/if}
+  <a href="/kas/pengeluaran" class="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-black px-5 py-3 font-medium text-white">+ Catat pengeluaran</a>
 
-  <div class="rounded-xl bg-white p-4 shadow-sm">
+  <div class="saldo-utama rounded-xl bg-white p-4 shadow-sm">
     <p class="text-sm text-stone-500">Total seluruh wadah</p>
     <p class="text-2xl font-bold text-stone-900">{rupiah(totalSaldo)}</p>
     <ul class="mt-3 flex flex-col gap-1 border-t border-stone-100 pt-3">
@@ -40,8 +43,8 @@
     </ul>
   </div>
 
-  <div class="rounded-xl bg-white p-4 shadow-sm">
-    <p class="text-sm font-semibold text-stone-700">Modal</p>
+  <details class="rounded-xl bg-white p-4 shadow-sm">
+    <summary class="cursor-pointer text-sm font-semibold text-stone-700">Modal & pengambilan pribadi</summary>
     <dl class="mt-2 flex flex-col gap-1 text-sm">
       <div class="flex justify-between">
         <dt class="text-stone-600">Modal masuk</dt>
@@ -59,11 +62,11 @@
     <p class="mt-2 text-xs text-stone-400">
       Modal dan prive tidak dihitung sebagai pendapatan maupun biaya.
     </p>
-  </div>
+  </details>
 
   <div class="flex gap-2">
     <Tombol jenis="kedua" onclick={() => (tab = tab === 'catat' ? null : 'catat')}>
-      Catat uang
+      Catat modal / prive
     </Tombol>
     <Tombol jenis="kedua" onclick={() => (tab = tab === 'transfer' ? null : 'transfer')}>
       Pindah wadah
@@ -78,12 +81,6 @@
         <span class="mb-1 block text-sm font-medium text-stone-600">Kategori</span>
         <select name="kategori" required
                 class="w-full rounded-lg border border-stone-300 px-3 py-2.5">
-          <optgroup label="Biaya operasional">
-            {#each kelompok.beban as k (k.kode)}<option value={k.kode}>{k.nama}</option>{/each}
-          </optgroup>
-          <optgroup label="Persediaan">
-            {#each kelompok.persediaan as k (k.kode)}<option value={k.kode}>{k.nama}</option>{/each}
-          </optgroup>
           <optgroup label="Modal & prive">
             {#each kelompok.ekuitas as k (k.kode)}<option value={k.kode}>{k.nama}</option>{/each}
           </optgroup>
@@ -153,3 +150,10 @@
     {/each}
   </ul>
 </section>
+
+<style>
+  .saldo-utama { margin-top: 8px; }
+  .saldo-utama > p:last-of-type { font-size: clamp(28px, 4vw, 42px); letter-spacing: -1.5px; margin-top: 12px; }
+  .saldo-utama ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 24px; padding-top: 20px; }
+  .saldo-utama li { flex-direction: column; gap: 8px; }
+</style>

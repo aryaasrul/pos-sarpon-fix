@@ -4,9 +4,12 @@
   import Kolom from '$lib/ui/Kolom.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
   import type { BarisResep } from '$lib/services/resep';
+  import { rupiah, hargaSatuan } from '$lib/domain/format';
+  import { untrack } from 'svelte';
 
   let { data, form } = $props();
-  let baris = $state<BarisResep[]>(data.resep?.baris ?? []);
+  let baris = $state<BarisResep[]>(untrack(() => data.resep?.baris.map((b) => ({ ...b })) ?? []));
+  let mengirim = $state(false);
 
   const muatan = $derived(JSON.stringify(
     baris.map((b) => ({
@@ -34,31 +37,62 @@
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
   {/if}
 
+  <details class="rounded-xl bg-white p-4 shadow-sm" open>
+    <summary class="cursor-pointer font-semibold">HPP & harga jual resep tersimpan</summary>
+    <p class="mt-2 text-xs text-stone-600">HPP = takaran × harga bahan + biaya lain per porsi. Angka di bawah diperbarui setelah resep disimpan.</p>
+    <p class="mt-2 text-sm">Biaya lain per porsi: <strong>{rupiah(Number(data.produk.biaya_lain))}</strong></p>
+    {#if !data.resep}<p class="mt-3 text-sm text-stone-500">Simpan resep pertama untuk melihat HPP.</p>
+    {:else if !data.harga.length}<p class="mt-3 text-sm text-stone-500">Tambahkan lot bean yang masih tersedia untuk melihat HPP dan harga jual.</p>
+    {:else}<ul class="mt-3 flex flex-col gap-3">{#each data.harga as h (h.bahan_bean_id ?? 0)}<li class="border-t border-stone-200 pt-3"><p class="text-sm font-medium">{h.bean_nama ?? 'Tanpa bean'}</p><div class="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span>HPP: <strong>{h.hpp === null ? 'Harga bahan belum lengkap' : rupiah(h.hpp)}</strong></span><span>Harga jual: <strong>{h.harga_jual === null ? 'Belum tersedia' : rupiah(h.harga_jual)}</strong></span></div></li>{/each}</ul>{/if}
+    <a href="/katalog/bahan/non-bean" class="mt-3 inline-block text-sm underline">Kelola harga bahan non-bean →</a>
+  </details>
+  {#if data.owner}
+  <details class="rounded-xl bg-white p-4 shadow-sm"><summary class="cursor-pointer font-semibold">Atur biaya lain & harga jual</summary>
+    <form method="POST" action="?/harga" class="mt-4 flex flex-col gap-3" use:enhance>
+      <Kolom label="Biaya lain per porsi (Rp)" name="biaya_lain" type="number" min="0" step="any" value={data.produk.biaya_lain} required />
+      <p class="text-xs text-stone-600">Contoh: gelas, tutup, dan biaya tetap per porsi yang belum masuk bahan resep.</p>
+      <Kolom label="Kenaikan dari HPP (%)" name="margin" type="number" min="0" max="999.99" step="0.01" value={Number(data.produk.margin) * 100} required />
+      <Kolom label="Pembulatan harga jual (Rp)" name="pembulatan" type="number" min="1" step="1" value={data.produk.pembulatan} required />
+      <p class="text-xs text-stone-600">{data.produk.harga_mode === 'tetap' ? 'Produk ini memakai harga jual tetap. Kenaikan dan pembulatan tidak mengubah harga jualnya.' : 'Harga jual = HPP ditambah persentase kenaikan, lalu dibulatkan ke atas.'}</p>
+      <Tombol type="submit">Simpan pengaturan harga</Tombol>
+    </form>
+  </details>
+  <h2 class="font-semibold">Takaran per porsi</h2>
+
   <ul class="flex flex-col gap-2">
     {#each baris as b, i (i)}
-      <li class="flex items-center gap-2 rounded-xl bg-white p-3 shadow-sm">
+      <li class="baris-resep rounded-xl bg-white p-3 shadow-sm">
+        <div class="bahan-resep">
         {#if b.peran === 'bean'}
-          <span class="flex-1 font-medium text-stone-900">Slot bean (dipilih saat jual)</span>
+          <div><span class="font-medium text-stone-900">Bean kopi</span><p class="text-xs text-stone-500">Lot dipilih saat menerima pesanan.</p></div>
         {:else}
+          <label><span class="mb-1 block text-sm font-medium">Bahan resep</span>
           <select
             bind:value={b.bahan_id}
-            class="flex-1 rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
+            class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
           >
             {#each data.bahan as bh (bh.id)}
               <option value={bh.id}>{bh.nama} ({bh.satuan})</option>
             {/each}
           </select>
+          </label>
+          {@const dipilih = data.bahan.find((bh) => bh.id === b.bahan_id)}
+          <p class="mt-1 text-xs text-stone-500">{dipilih?.harga_satuan == null ? 'Harga bahan belum diisi' : `${hargaSatuan(dipilih.harga_satuan)}/${dipilih.satuan}`}</p>
         {/if}
+        </div>
+        <label class="takaran-resep"><span class="mb-1 block text-sm font-medium">Takaran ({b.peran === 'bean' ? 'gram' : data.bahan.find((bh) => bh.id === b.bahan_id)?.satuan ?? 'satuan'})</span>
         <input
-          type="number" step="0.001" bind:value={b.jumlah}
-          class="w-24 rounded-lg border border-stone-300 px-2 py-1.5 text-sm"
+          type="number" min="0.001" step="0.001" bind:value={b.jumlah}
+          class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
         />
+        </label>
         <button
           type="button" aria-label="Hapus baris"
-          class="rounded-lg bg-red-50 px-2 py-1.5 text-sm text-red-600"
+          class="hapus-resep rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700"
           onclick={() => (baris = baris.filter((_, j) => j !== i))}
         >Hapus</button>
       </li>
+    {:else}<li class="keadaan-kosong"><strong>Resep masih kosong</strong>Tambahkan bean kopi atau bahan lain untuk menentukan takaran per porsi.</li>
     {/each}
   </ul>
 
@@ -67,20 +101,29 @@
       jenis="kedua"
       disabled={adaSlotBean}
       onclick={() => (baris = [...baris, { peran: 'bean', bahan_id: null, jumlah: 15 }])}
-    >+ Slot bean</Tombol>
+    >+ Tambah bean kopi</Tombol>
     <Tombol
       jenis="kedua"
+      disabled={!data.bahan.length}
       onclick={() => (baris = [...baris,
         { peran: 'tetap', bahan_id: data.bahan[0]?.id ?? null, jumlah: 1 }])}
-    >+ Bahan</Tombol>
+    >+ Tambah bahan lain</Tombol>
   </div>
+  {#if !data.bahan.length}<p class="text-sm text-stone-500">Belum ada bahan non-bean. <a href="/katalog/bahan/non-bean" class="underline">Tambah bahan terlebih dahulu →</a></p>{/if}
 
-  <form method="POST" class="flex flex-col gap-3" use:enhance>
+  <form method="POST" action="?/simpan" class="flex flex-col gap-3" use:enhance={() => { mengirim = true; return async ({ update }) => { try { await update(); } finally { mengirim = false; } }; }}>
     <input type="hidden" name="baris" value={muatan} />
     <Kolom label="Catatan perubahan" name="catatan" placeholder="Takaran dinaikkan jadi 16g" />
     <p class="text-xs text-stone-500">
       Menyimpan akan membuat versi baru. Versi lama tetap tersimpan sebagai riwayat.
     </p>
-    <Tombol type="submit">Simpan sebagai versi baru</Tombol>
+    <Tombol type="submit" disabled={!baris.length || mengirim}>{mengirim ? 'Menyimpan…' : 'Simpan resep baru'}</Tombol>
   </form>
+  {:else}<p class="text-sm text-stone-500">Pengubahan resep dan harga hanya tersedia untuk owner.</p>{/if}
 </section>
+
+<style>
+  .baris-resep { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 16px; align-items: end; }
+  .bahan-resep { min-width: 0; align-self: center; }
+  @media (max-width: 640px) { .baris-resep { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; } .bahan-resep { grid-column: 1 / -1; } .takaran-resep { min-width: 0; } }
+</style>

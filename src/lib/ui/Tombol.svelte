@@ -14,8 +14,8 @@
   } = $props();
 
   const gaya = {
-    utama:  'bg-stone-900 text-white hover:bg-stone-700',
-    kedua:  'bg-stone-100 text-stone-900 hover:bg-stone-200',
+    utama:  'bg-black text-white hover:bg-stone-800',
+    kedua:  'border border-stone-300 bg-white text-stone-900 hover:bg-stone-100',
     bahaya: 'bg-red-600 text-white hover:bg-red-700'
   };
 </script>
@@ -23,7 +23,7 @@
 <button
   {type}
   {disabled}
-  class="rounded-lg px-4 py-2.5 font-medium transition disabled:opacity-40 {gaya[jenis]}"
+  class="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-sm font-medium transition disabled:opacity-40 {gaya[jenis]}"
   {...sisa}
 >
   {@render children()}

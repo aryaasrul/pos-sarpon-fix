@@ -209,7 +209,7 @@ grant  execute on function public.untung_per_lot() to authenticated;
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(9);
+select plan(10);
 
 select has_function('public', 'laporan_laba_rugi', 'laporan_laba_rugi() ada');
 select has_function('public', 'laporan_arus_kas', 'laporan_arus_kas() ada');

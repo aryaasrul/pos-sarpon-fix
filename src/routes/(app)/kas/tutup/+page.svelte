@@ -14,7 +14,7 @@
 <svelte:head><title>Tutup kasir — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <h1 class="text-xl font-bold text-stone-900">Tutup kasir</h1>
+  <div><p class="label-kecil">Akhir hari kerja</p><h1 class="text-xl font-bold text-stone-900">Tutup kasir</h1></div>
   <p class="text-sm text-stone-500">
     Hitung fisik tiap wadah, lalu masukkan angkanya. Selisih tercatat sebagai biaya
     bernama, tidak hilang diam-diam.

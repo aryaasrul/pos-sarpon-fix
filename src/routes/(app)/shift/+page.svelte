@@ -11,7 +11,7 @@
 <svelte:head><title>Shift — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <h1 class="text-xl font-bold text-stone-900">Shift</h1>
+  <header><p class="label-kecil">Hari kerja</p><h1 class="text-xl font-bold text-stone-900">Shift kasir</h1><p class="keterangan-halaman">Buka shift sebelum menerima pesanan dan tutup saat selesai bekerja.</p></header>
 
   {#if form?.pesan}<Pesan jenis={form.pesan.includes('Gagal') ? 'galat' : 'sukses'}>
     {form.pesan}

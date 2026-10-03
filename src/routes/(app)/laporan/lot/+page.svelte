@@ -18,7 +18,7 @@
     <a href="/laporan" class="text-sm text-stone-500">← Laporan</a>
     <h1 class="text-xl font-bold text-stone-900">Untung per lot</h1>
     <p class="text-sm text-stone-500">
-      Bisa dihitung karena tiap lot punya harga sendiri yang tidak pernah berubah.
+      Bandingkan hasil penjualan, margin, dan susut setiap lot kopi.
     </p>
   </div>
 

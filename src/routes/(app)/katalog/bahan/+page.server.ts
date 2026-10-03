@@ -1,12 +1,12 @@
 import { fail } from '@sveltejs/kit';
-import { daftarLotBean, daftarBahan, catatPembelianBean } from '$lib/services/bahan';
+import { daftarLotBean, bahanDenganHarga, catatPembelianBean } from '$lib/services/bahan';
 import { daftarWadah } from '$lib/services/kasir';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
   const [lot, nonBean, wadah] = await Promise.all([
     daftarLotBean(locals.supabase),
-    daftarBahan(locals.supabase, 'non_bean'),
+    bahanDenganHarga(locals.supabase, 'non_bean'),
     daftarWadah(locals.supabase)
   ]);
   return { lot, nonBean, wadah };

@@ -6,10 +6,10 @@
 <svelte:head><title>Riwayat — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-3 p-4">
-  <h1 class="text-xl font-bold text-stone-900">Riwayat</h1>
+  <header><p class="label-kecil">Catatan penjualan</p><h1 class="text-xl font-bold text-stone-900">Riwayat transaksi</h1><p class="keterangan-halaman">Telusuri pesanan yang sudah dicatat beserta pembayarannya.</p></header>
 
   {#if data.transaksi.length === 0}
-    <p class="text-stone-500">Belum ada transaksi.</p>
+    <div class="keadaan-kosong"><strong>Belum ada transaksi</strong>Pesanan yang disimpan dari <a href="/kasir" class="underline">Kasir</a> akan muncul di sini.</div>
   {/if}
 
   <ul class="flex flex-col gap-2">

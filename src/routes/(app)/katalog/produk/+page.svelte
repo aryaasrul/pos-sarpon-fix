@@ -13,24 +13,23 @@
 <svelte:head><title>Produk — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <div class="flex items-center justify-between">
-    <h1 class="text-xl font-bold text-stone-900">Produk</h1>
+  <div class="entri-katalog">
+    <div><p class="label-kecil">Katalog toko</p><h1 class="text-xl font-bold text-stone-900">Produk</h1><p class="keterangan-halaman">Kelola menu, harga, dan resep di satu tempat.</p></div>
     <div class="flex gap-2">
-      <a href="/katalog/bahan" class="rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium">
-        Bahan
-      </a>
-      <Tombol jenis="kedua" onclick={() => (bukaForm = !bukaForm)}>
-        {bukaForm ? 'Tutup' : 'Tambah'}
+      <Tombol jenis={bukaForm ? 'kedua' : 'utama'} onclick={() => (bukaForm = !bukaForm)} aria-expanded={bukaForm}>
+        {bukaForm ? 'Batal tambah produk' : '+ Tambah produk'}
       </Tombol>
     </div>
   </div>
+
+  <nav class="tab-katalog" aria-label="Jenis katalog"><a href="/katalog/produk" aria-current="page">Produk</a><a href="/katalog/bahan">Bahan & bean</a></nav>
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
   {/if}
 
   {#if bukaForm}
-    <form method="POST" action="?/simpan" class="flex flex-col gap-3 rounded-xl bg-white p-4
+    <form method="POST" action="?/simpan" class="formulir-katalog flex flex-col gap-3 rounded-xl bg-white p-4
                                                  shadow-sm" use:enhance>
       <Kolom label="Nama" name="nama" required />
       <Kolom label="Kategori" name="kategori" required placeholder="manual brew" />
@@ -52,7 +51,7 @@
         <Kolom label="Biaya lain per porsi (Rp)" name="biaya_lain" type="number" value="0" />
       {/if}
 
-      <Tombol type="submit">Simpan produk</Tombol>
+      <div class="aksi-form"><Tombol jenis="kedua" onclick={() => bukaForm = false}>Batal</Tombol><Tombol type="submit">Simpan produk</Tombol></div>
     </form>
   {/if}
 
@@ -67,8 +66,10 @@
           </p>
         </div>
         <a href="/katalog/produk/{p.id}/resep"
-           class="rounded-lg bg-stone-100 px-3 py-1.5 text-sm font-medium">Resep</a>
+           class="shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-3 text-sm font-medium">Atur resep</a>
       </li>
+    {:else}
+      <li class="keadaan-kosong"><strong>Mulai susun menu toko</strong>Tekan Tambah untuk membuat produk pertamamu.</li>
     {/each}
   </ul>
 </section>

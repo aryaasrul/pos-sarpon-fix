@@ -3,7 +3,7 @@
   import Tombol from '$lib/ui/Tombol.svelte';
   import Kolom from '$lib/ui/Kolom.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
-  import { rupiah, gram } from '$lib/domain/format';
+  import { rupiah, gram, hargaSatuan } from '$lib/domain/format';
 
   let { data, form } = $props();
   let bukaForm = $state(false);
@@ -12,20 +12,24 @@
 <svelte:head><title>Bahan — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <div class="flex items-center justify-between">
-    <h1 class="text-xl font-bold text-stone-900">Bahan</h1>
-    <Tombol jenis="kedua" onclick={() => (bukaForm = !bukaForm)}>
-      {bukaForm ? 'Tutup' : 'Beli lot bean'}
+  <div class="entri-katalog">
+    <div><p class="label-kecil">Katalog toko</p><h1 class="text-xl font-bold text-stone-900">Bahan & bean</h1><p class="keterangan-halaman">Kelola bahan resep dan pembelian lot kopi.</p></div>
+    <Tombol jenis={bukaForm ? 'kedua' : 'utama'} onclick={() => (bukaForm = !bukaForm)} aria-expanded={bukaForm} aria-controls="form-bean">
+      {bukaForm ? 'Batal tambah bean' : '+ Tambah pembelian bean'}
     </Tombol>
   </div>
+
+  <nav class="tab-katalog" aria-label="Jenis katalog"><a href="/katalog/produk">Produk</a><a href="/katalog/bahan" aria-current="page">Bahan & bean</a></nav>
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
   {/if}
 
   {#if bukaForm}
-    <form method="POST" action="?/beliBean" class="flex flex-col gap-3 rounded-xl bg-white p-4
+    <form id="form-bean" method="POST" action="?/beliBean" class="formulir-katalog flex flex-col gap-3 rounded-xl bg-white p-4
                                                    shadow-sm" use:enhance>
+      <h2 class="font-semibold">Pembelian bean baru</h2>
+      <p class="keterangan-halaman">Isi detail lot dan pembelian. Stok akan bertambah setelah disimpan.</p>
       <Kolom label="Nama lot" name="nama" required placeholder="Gayo Wine Natural — Lot Juli" />
       <Kolom label="Kelompok (opsional)" name="kelompok" placeholder="Gayo Wine Natural" />
       <Kolom label="Roaster" name="roaster" />
@@ -47,7 +51,7 @@
         dan mengurangi kas.
       </p>
 
-      <Tombol type="submit">Simpan pembelian</Tombol>
+      <div class="aksi-form"><Tombol jenis="kedua" onclick={() => bukaForm = false}>Batal</Tombol><Tombol type="submit">Simpan pembelian bean</Tombol></div>
     </form>
   {/if}
 
@@ -69,12 +73,12 @@
     {/each}
   </ul>
 
-  <h2 class="mt-2 font-semibold text-stone-700">Bahan non-bean</h2>
+  <div class="flex items-center justify-between gap-3"><h2 class="font-semibold">Bahan non-bean</h2><a href="/katalog/bahan/non-bean" class="tombol-tautan">Kelola bahan & harga →</a></div>
   <ul class="flex flex-col gap-2">
     {#each data.nonBean as b (b.id)}
       <li class="rounded-xl bg-white p-3 text-sm shadow-sm">
         <span class="font-medium text-stone-900">{b.nama}</span>
-        <span class="text-stone-500"> · per {b.satuan}</span>
+        <span class="text-stone-500"> · {b.harga_satuan === null ? 'Harga belum diisi' : `${hargaSatuan(b.harga_satuan)}/${b.satuan}`}</span>
       </li>
     {/each}
   </ul>

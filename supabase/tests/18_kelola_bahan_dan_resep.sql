@@ -1,0 +1,32 @@
+begin;
+\set bantu_disertakan on
+\i _bantu.sql
+select plan(17);
+select tes_buat_pengguna('81818181-8181-8181-8181-818181818181', 'ui_owner', 'owner');
+select tes_buat_pengguna('82828282-8282-8282-8282-828282828282', 'ui_kasir', 'kasir');
+insert into public.produk(id,nama,kategori,biaya_lain) overriding system value values(88991,'Uji susu','uji',500);
+select tes_jadi('81818181-8181-8181-8181-818181818181');
+select lives_ok($$select public.simpan_bahan_non_bean('Susu UI','ml',1000,20000,current_date)$$, 'Bahan dan harga dapat disimpan');
+select is((select public.harga_bahan(id) from public.bahan where nama='Susu UI'),20::numeric,'Harga kemasan dikonversi per ml di database');
+select throws_ok($$select public.simpan_bahan_non_bean('Ukuran nol','gram',0,10000,current_date)$$,'P0001','Harga, ukuran kemasan, dan tanggal berlaku tidak valid','Ukuran nol ditolak');
+select is((select count(*) from public.bahan where nama='Ukuran nol'),0::bigint,'Validasi gagal tidak membuat bahan yatim');
+select lives_ok($$select public.simpan_bahan_non_bean('Susu UI','ml',1000,25000,current_date+1,(select id from public.bahan where nama='Susu UI'))$$,'Harga masa depan ditambahkan');
+select is((select public.harga_bahan(id,current_date) from public.bahan where nama='Susu UI'),20::numeric,'Harga lama tetap berlaku sebelum tanggal baru');
+select is((select public.harga_bahan(id,current_date+1) from public.bahan where nama='Susu UI'),25::numeric,'Harga baru berlaku pada tanggalnya');
+select throws_ok($$select public.simpan_bahan_non_bean('Nama tertimpa','ml',1000,30000,current_date,(select id from public.bahan where nama='Susu UI'))$$,'P0001','Harga pada tanggal ini sudah ada. Pilih tanggal berlaku baru; harga lama tetap tersimpan.','Tanggal harga yang sama tidak ditimpa');
+select is((select count(*) from public.bahan where nama='Susu UI'),1::bigint,'Kegagalan harga juga membatalkan perubahan nama');
+select public.simpan_resep_baru(88991,jsonb_build_array(jsonb_build_object('peran','tetap','bahan_id',(select id from public.bahan where nama='Susu UI'),'jumlah',100)));
+select public.simpan_resep_baru(88991,jsonb_build_array(jsonb_build_object('peran','tetap','bahan_id',(select id from public.bahan where nama='Susu UI'),'jumlah',150)));
+select is((select versi from public.resep_versi where id=public.resep_aktif(88991)),2,'Revisi kedua sehari menjadi resep aktif');
+select is(public.hitung_hpp(88991,null),3500::numeric,'HPP memakai resep aktif, harga bahan, dan biaya lain');
+select is((select rb.jumlah from public.resep_baris rb join public.resep_versi rv on rv.id=rb.resep_versi_id where rv.produk_id=88991 and rv.versi=1),100::numeric,'Revisi baru tidak menimpa takaran versi lama');
+select throws_ok($$select public.simpan_resep_baru(88991,'[{"peran":"bean","jumlah":15},{"peran":"bean","jumlah":18}]')$$,'23505',null,'Dua slot bean ditolak atomik');
+select is((select count(*) from public.resep_versi where produk_id=88991),2::bigint,'Resep gagal tidak meninggalkan versi parsial');
+reset role;
+select tes_jadi('82828282-8282-8282-8282-828282828282');
+select throws_ok($$select public.simpan_bahan_non_bean('Terlarang','ml',1000,10000,current_date)$$,'42501','Hanya owner yang boleh mengelola bahan','Kasir tidak dapat mengelola bahan');
+select throws_ok($$select public.simpan_resep_baru(88991,'[{"peran":"bean","jumlah":15}]')$$,'42501','Hanya owner yang boleh mengubah resep','Kasir tidak dapat mengubah resep');
+reset role;
+select ok(not has_function_privilege('anon','public.simpan_bahan_non_bean(text,text,numeric,numeric,date,bigint)','execute') and not has_function_privilege('anon','public.simpan_resep_baru(bigint,jsonb,text)','execute'),'Anon tidak dapat memanggil RPC baru');
+select * from finish();
+rollback;

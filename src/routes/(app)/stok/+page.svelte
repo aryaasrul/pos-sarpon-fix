@@ -19,7 +19,8 @@
 <svelte:head><title>Stok — Toko Terang</title></svelte:head>
 
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
-  <h1 class="text-xl font-bold text-stone-900">Stok</h1>
+  <header><p class="label-kecil">Persediaan toko</p><h1 class="text-xl font-bold text-stone-900">Stok bahan</h1><p class="keterangan-halaman">Pantau sisa bahan dan catat hasil timbang hari ini.</p></header>
+  <div class="ringkasan-stok"><span><strong>{data.stok.length}</strong> bahan dipantau</span><span class:peringatan={data.menipis.length > 0}><strong>{data.menipis.length}</strong> stok menipis</span></div>
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
@@ -98,6 +99,16 @@
           </div>
         {/if}
       </li>
+    {:else}
+      <li class="keadaan-kosong"><strong>Persediaan belum tersedia</strong>Tambahkan bahan melalui <a href="/katalog/bahan" class="underline">Katalog bahan</a> untuk mulai mencatat stok.</li>
     {/each}
   </ul>
 </section>
+
+<style>
+  .ringkasan-stok { display: flex; gap: 12px; margin: 8px 0; }
+  .ringkasan-stok span { display: flex; align-items: center; gap: 12px; flex: 1; background: #fff; border-radius: 10px; padding: 20px; font-size: 12px; color: #666; box-shadow: 0 2px 5px #0000000f; }
+  .ringkasan-stok strong { font-size: 26px; color: #202124; }
+  .ringkasan-stok .peringatan { background: #fff8eb; border-color: #f2e4c8; }
+  @media (max-width: 500px) { .ringkasan-stok span { align-items: start; flex-direction: column; gap: 4px; padding: 16px; } }
+</style>

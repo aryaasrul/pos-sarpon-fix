@@ -1,4 +1,7 @@
 const NF = new Intl.NumberFormat('id-ID');
+export function hargaSatuan(n: number): string {
+  return `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(n)}`;
+}
 
 export function rupiah(n: number): string {
   const tanda = n < 0 ? '−' : '';

@@ -23,3 +23,8 @@ export async function simpanProduk(
   if (error) throw new Error(`Gagal menyimpan produk: ${error.message}`);
   return (data as { id: number }).id;
 }
+
+export async function aturHargaProduk(db: Db, id: number, isi: { biaya_lain: number; margin: number; pembulatan: number }) {
+  const { error } = await db.from('produk').update(isi).eq('id', id).select('id').single();
+  if (error) throw new Error(`Gagal menyimpan pengaturan harga: ${error.message}`);
+}
