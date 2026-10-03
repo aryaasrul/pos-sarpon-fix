@@ -4,6 +4,7 @@
 
   const menu = [
     { href: '/kasir',          label: 'Kasir',   owner: false },
+    { href: '/kas',            label: 'Kas',     owner: false },
     { href: '/katalog/produk', label: 'Katalog', owner: false },
     { href: '/riwayat',        label: 'Riwayat', owner: false },
     { href: '/shift',          label: 'Shift',   owner: false }
