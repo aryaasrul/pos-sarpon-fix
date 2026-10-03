@@ -863,6 +863,30 @@ export type Database = {
         }
         Returns: number
       }
+      laporan_arus_kas: {
+        Args: { p_dari: string; p_sampai: string }
+        Returns: {
+          kode: string
+          nama: string
+          tipe_akun: string
+          total: number
+        }[]
+      }
+      laporan_laba_rugi: {
+        Args: { p_dari: string; p_sampai: string }
+        Returns: {
+          beban: number
+          hpp_terjual: number
+          laba_bersih: number
+          laba_kotor: number
+          pendapatan: number
+          susut: number
+        }[]
+      }
+      nilai_susut: {
+        Args: { p_dari: string; p_sampai: string }
+        Returns: number
+      }
       nomor_transaksi: { Args: never; Returns: string }
       resep_aktif: {
         Args: { p_produk_id: number; p_tanggal?: string }
@@ -895,6 +919,19 @@ export type Database = {
       tutup_kasir_harian: {
         Args: { p_catatan?: string; p_saldo_fisik: number; p_wadah_id: number }
         Returns: number
+      }
+      untung_per_lot: {
+        Args: never
+        Returns: {
+          gelas: number
+          hpp: number
+          kelompok: string
+          laba: number
+          lot_id: number
+          nama: string
+          pendapatan: number
+          susut_gram: number
+        }[]
       }
     }
     Enums: {
