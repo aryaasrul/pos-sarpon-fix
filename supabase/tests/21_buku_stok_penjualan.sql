@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(13);
+select plan(14);
 
 select tes_buat_pengguna('71111111-1111-1111-1111-111111111111', 'owner', 'owner');
 select tes_buat_pengguna('72222222-2222-2222-2222-222222222222', 'kasir', 'kasir');
@@ -106,6 +106,25 @@ select lives_ok(
          'produk_id', (select produk_id from public.v_buku where judul = 'Buku Stok'),
          'bahan_bean_id', null, 'qty', 5)), 704) $$,
   'menjual 5 dari stok 5 berhasil'
+);
+reset role;
+
+-- Regresi: barang yang TIDAK dilacak stoknya (mis. cup) tidak ikut dikunci/dicek
+-- dan tetap bisa dijual tanpa menulis stok_gerakan.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
+  values (9704, 'Cup Uji', 'barang', 'pcs', false);
+insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
+  (9704, 1000.0000, current_date - 30);
+insert into public.produk (id, nama, kategori, harga_mode, harga_tetap) overriding system value
+  values (9704, 'Produk Cup Uji', 'lain', 'tetap', 5000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding system value
+  values (9704, 9704, 1, current_date);
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values (9704, 'tetap', 9704, 1);
+select tes_jadi('72222222-2222-2222-2222-222222222222');
+select lives_ok(
+  $$ select public.buat_transaksi(
+       jsonb_build_array(jsonb_build_object('produk_id', 9704, 'bahan_bean_id', null, 'qty', 1)), 704) $$,
+  'barang tak dilacak stoknya tetap bisa dijual tanpa gerakan stok'
 );
 reset role;
 

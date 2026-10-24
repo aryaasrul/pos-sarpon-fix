@@ -209,12 +209,13 @@ begin
 
     -- Buku (bahan jenis 'barang') tidak boleh dijual melebihi stok. Berbeda dengan
     -- bean (selisih timbangan wajar, stok boleh minus), buku dihitung per eksemplar:
-    -- stok kurang berarti salah catat. Baris bahan dikunci supaya dua penjualan
+    -- stok kurang berarti salah catat. Hanya barang yang dilacak stoknya dikunci
+    -- (cup/tutup tidak, agar penjualan tidak antre atau deadlock di satu baris). Baris bahan dikunci supaya dua penjualan
     -- bersamaan atas stok terakhir tidak sama-sama lolos. Pengecekan membaca
     -- stok_gerakan termasuk baris yang baru ditulis oleh baris item sebelumnya
     -- dalam panggilan yang sama, jadi sifatnya kumulatif.
     perform 1 from public.bahan bk
-    where bk.jenis = 'barang'
+    where bk.jenis = 'barang' and bk.lacak_stok
       and bk.id in (select rb.bahan_id from public.resep_baris rb
                     where rb.resep_versi_id = v_versi and rb.bahan_id is not null)
     for update;
