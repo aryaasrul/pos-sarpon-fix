@@ -24,7 +24,7 @@ from public.produk p
 join public.resep_baris rb on rb.resep_versi_id = public.resep_aktif(p.id) and rb.peran = 'tetap'
 join public.bahan b        on b.id = rb.bahan_id and b.jenis = 'barang'
 left join public.v_stok_bahan s on s.id = b.id
-where p.harga_mode = 'tetap';
+where p.harga_mode = 'tetap' and p.kategori = 'buku';
 
 revoke all    on public.v_buku from anon;
 revoke all    on public.v_buku from authenticated;
@@ -96,8 +96,11 @@ begin
   from public.bahan b
   join public.resep_baris rb on rb.bahan_id = b.id and rb.peran = 'tetap'
   join public.resep_versi rv on rv.id = rb.resep_versi_id
-  join public.produk p       on p.id = rv.produk_id and p.harga_mode = 'tetap'
+  join public.produk p       on p.id = rv.produk_id
+                             and p.harga_mode = 'tetap' and p.kategori = 'buku'
   where b.id = p_buku_id and b.jenis = 'barang'
+    and rb.resep_versi_id = public.resep_aktif(p.id)
+  order by p.id
   limit 1;
   if v_bahan is null then
     raise exception 'Buku tidak ditemukan' using errcode = 'P0020';

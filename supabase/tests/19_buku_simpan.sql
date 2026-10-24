@@ -1,12 +1,22 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(23);
+select plan(25);
 
 select has_function('public', 'simpan_buku', 'simpan_buku() ada');
 
 select tes_buat_pengguna('71111111-1111-1111-1111-111111111111', 'owner', 'owner');
 select tes_buat_pengguna('72222222-2222-2222-2222-222222222222', 'kasir', 'kasir');
+
+-- Fixture: produk BUKAN buku (kategori 'lain') berharga tetap di atas bahan 'barang'.
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
+values (919001, 'Barang Non Buku', 'barang', 'pcs', true);
+insert into public.produk (id, nama, kategori, aktif, harga_mode, harga_tetap) overriding system value
+values (919001, 'Produk Non Buku', 'lain', true, 'tetap', 5000);
+insert into public.resep_versi (id, produk_id, versi, berlaku_dari, dibuat_oleh) overriding system value
+values (919001, 919001, 1, current_date, '71111111-1111-1111-1111-111111111111');
+insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah)
+values (919001, 'tetap', 919001, 1);
 
 -- Hak akses diperiksa lewat katalog, bukan lewat pemanggilan sebagai anon
 -- (badan function juga melempar 42501, jadi throws_ok tidak membuktikan grant).
@@ -102,6 +112,16 @@ select is((select aktif from public.v_buku where judul = 'Atomic Habits Edisi 2'
   'v_buku menandai nonaktif');
 select is((select count(*)::int from public.v_harga_produk where produk_nama = 'Atomic Habits Edisi 2'), 0,
   'buku nonaktif tidak muncul di papan menu');
+
+-- Cakupan: hanya produk kategori 'buku'.
+select is_empty(
+  $$ select 1 from public.v_buku where bahan_id = 919001 or judul = 'Produk Non Buku' $$,
+  'produk non-buku tidak muncul di v_buku'
+);
+select throws_ok(
+  $$ select public.simpan_buku('Dibajak', null, null, null, 1, 919001, null) $$,
+  'P0020', null, 'simpan_buku menolak bahan milik produk non-buku'
+);
 reset role;
 
 -- v_buku: anon tidak boleh; kasir boleh membaca.
