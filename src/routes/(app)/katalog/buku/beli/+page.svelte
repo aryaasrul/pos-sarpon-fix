@@ -7,6 +7,7 @@
 
   let { data, form } = $props();
   let mengirim = $state(false);
+  let galatKoneksi = $state('');
   // Setelah gagal, pakai kunci yang dikembalikan server agar retry satu pembelian
   // yang sama; setelah sukses halaman dimuat ulang dengan kunci baru.
   const kunci = $derived(form?.kunci || data.kunci);
@@ -21,10 +22,23 @@
     <p class="text-sm text-stone-600">{data.buku.judul} · stok sekarang {data.buku.stok} · harga jual {rupiah(data.buku.harga_jual)}</p>
   </div>
 
+  {#if galatKoneksi}<Pesan jenis="galat">{galatKoneksi}</Pesan>{/if}
   {#if form?.pesan}<Pesan>{form.pesan}</Pesan>{/if}
 
   <form method="POST" class="formulir-katalog flex flex-col gap-4 rounded-xl bg-white"
-        use:enhance={() => { mengirim = true; return async ({ update }) => { try { await update(); } finally { mengirim = false; } }; }}>
+        use:enhance={() => {
+          mengirim = true;
+          galatKoneksi = '';
+          return async ({ result, update }) => {
+            try {
+              if (result.type === 'error') {
+                galatKoneksi = 'Koneksi terputus, hasil pencatatan belum pasti. Jangan muat ulang halaman. Tekan "Catat pembelian" lagi: kunci yang sama mencegah pembelian ganda.';
+              } else {
+                await update();
+              }
+            } finally { mengirim = false; }
+          };
+        }}>
     <input type="hidden" name="buku_id" value={data.buku.bahan_id} />
     <input type="hidden" name="kunci" value={kunci} />
     <Kolom label="Jumlah eksemplar" name="jumlah" type="number" inputmode="numeric" min="1" step="1" required value={form?.nilai?.jumlah ?? ''} />

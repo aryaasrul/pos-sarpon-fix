@@ -38,7 +38,7 @@ describe('form buku', () => {
     expect(e.locals.supabase.rpc).toHaveBeenCalledWith('simpan_buku', expect.objectContaining({ p_judul: 'Buku', p_buku_id: null }));
   });
   it('kegagalan RPC mempertahankan isian', async () => {
-    const e = event(formBaru, 'owner', { code: '23505', message: 'dup' });
+    const e = event(formBaru, 'owner', { code: '23505', message: 'duplicate key ... bahan_isbn_unik' });
     expect(await aksiForm.default(e as never)).toMatchObject({ status: 400, data: { pesan: 'ISBN sudah dipakai buku lain', nilai: { judul: 'Buku' } } });
   });
 });

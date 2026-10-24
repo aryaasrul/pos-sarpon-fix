@@ -18,6 +18,13 @@ describe('simpanBuku', () => {
     const db = rpc({ error: { code: '23505', message: 'duplicate key ... bahan_isbn_unik' } });
     await expect(simpanBuku(db as never, isi)).rejects.toThrow('ISBN sudah dipakai buku lain');
   });
+  it('23505 selain ISBN tidak disebut ISBN', async () => {
+    const pesan = 'duplicate key value violates unique constraint "bahan_pkey"';
+    const db = rpc({ error: { code: '23505', message: pesan } });
+    const galat = (await simpanBuku(db as never, isi).catch((e) => e)) as Error;
+    expect(galat.message).toBe(pesan);
+    expect(galat.message).not.toContain('ISBN');
+  });
   it('meneruskan pesan error lain', async () => {
     const db = rpc({ error: { code: 'P0020', message: 'Buku tidak ditemukan' } });
     await expect(simpanBuku(db as never, isi)).rejects.toThrow('Buku tidak ditemukan');
@@ -32,6 +39,16 @@ describe('catatPembelianBuku', () => {
     expect(db.rpc).toHaveBeenCalledWith('catat_pembelian_buku', {
       p_buku_id: 7, p_jumlah: 10, p_harga_total: 500000, p_wadah_id: 1, p_client_request_id: 'k'
     });
+  });
+  const isiBeli = { bukuId: 7, jumlah: 1, hargaTotal: 1, wadahId: 1, kunci: 'k' };
+  it('menerjemahkan kunci idempotensi ganda', async () => {
+    const db = rpc({ error: { code: '23505', message: 'duplicate key ... "stok_gerakan_client_request_id_key"' } });
+    await expect(catatPembelianBuku(db as never, isiBeli))
+      .rejects.toThrow('Pembelian ini sudah tercatat. Periksa stok di daftar buku sebelum mencatat lagi.');
+  });
+  it('23505 constraint lain meneruskan pesan asli', async () => {
+    const db = rpc({ error: { code: '23505', message: 'duplicate key ... "lain_key"' } });
+    await expect(catatPembelianBuku(db as never, isiBeli)).rejects.toThrow('duplicate key ... "lain_key"');
   });
   it('meneruskan pesan error', async () => {
     const db = rpc({ error: { code: 'P0004', message: 'Jumlah harus lebih dari nol' } });

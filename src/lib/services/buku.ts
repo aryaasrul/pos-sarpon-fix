@@ -33,7 +33,7 @@ export async function simpanBuku(db: Db, isi: FormBuku): Promise<number> {
     p_buku_id: isi.id, p_aktif: isi.aktif
   });
   if (error) {
-    if (error.code === '23505') throw new Error('ISBN sudah dipakai buku lain');
+    if (error.code === '23505' && error.message.includes('bahan_isbn_unik')) throw new Error('ISBN sudah dipakai buku lain');
     throw new Error(error.message);
   }
   return Number(data);
@@ -44,6 +44,11 @@ export async function catatPembelianBuku(db: Db, isi: FormPembelian): Promise<nu
     p_buku_id: isi.bukuId, p_jumlah: isi.jumlah, p_harga_total: isi.hargaTotal,
     p_wadah_id: isi.wadahId, p_client_request_id: isi.kunci
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === '23505' && error.message.includes('client_request_id')) {
+      throw new Error('Pembelian ini sudah tercatat. Periksa stok di daftar buku sebelum mencatat lagi.');
+    }
+    throw new Error(error.message);
+  }
   return Number(data);
 }

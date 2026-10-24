@@ -6,6 +6,7 @@
 
   let { data, form } = $props();
   let mengirim = $state(false);
+  let galatKoneksi = $state('');
   const nilai = (k: string, awal: string | number | null | undefined) => form?.nilai?.[k] ?? (awal ?? '');
 </script>
 
@@ -15,10 +16,23 @@
   <a href="/katalog/buku" class="text-sm text-stone-500">← Buku</a>
   <h1 class="text-xl font-bold text-stone-900">{data.buku ? `Ubah ${data.buku.judul}` : 'Tambah buku'}</h1>
 
+  {#if galatKoneksi}<Pesan jenis="galat">{galatKoneksi}</Pesan>{/if}
   {#if form?.pesan}<Pesan>{form.pesan}</Pesan>{/if}
 
   <form method="POST" class="formulir-katalog flex flex-col gap-4 rounded-xl bg-white"
-        use:enhance={() => { mengirim = true; return async ({ update }) => { try { await update(); } finally { mengirim = false; } }; }}>
+        use:enhance={() => {
+          mengirim = true;
+          galatKoneksi = '';
+          return async ({ result, update }) => {
+            try {
+              if (result.type === 'error') {
+                galatKoneksi = 'Koneksi terputus, hasil penyimpanan belum pasti. Periksa daftar buku sebelum menyimpan lagi supaya tidak ada buku ganda.';
+              } else {
+                await update();
+              }
+            } finally { mengirim = false; }
+          };
+        }}>
     <input type="hidden" name="id" value={data.buku?.bahan_id ?? ''} />
     {#key form?.nilai?.judul ?? data.buku?.bahan_id ?? 'baru'}
       <Kolom label="Judul" name="judul" required value={nilai('judul', data.buku?.judul)} placeholder="Contoh: Atomic Habits" />
