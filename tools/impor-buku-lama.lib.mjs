@@ -30,6 +30,7 @@ export function siapkanBuku(baris) {
   const buku = [];
   const peringatan = [];
   const isbnTerpakai = new Set();
+  const judulTerpakai = new Set();
   baris.forEach((b, i) => {
     const no = i + 2; // baris 1 adalah header
     const judul = String(b.title ?? '').trim();
@@ -40,10 +41,15 @@ export function siapkanBuku(baris) {
       peringatan.push(`baris ${no}: harga tidak valid untuk "${judul}", dilewati`); return;
     }
     const isbn = String(b.isbn ?? '').trim() || null;
+    const kunciJudul = judul.toLowerCase();
     if (isbn) {
       if (isbnTerpakai.has(isbn)) { peringatan.push(`baris ${no}: ISBN ganda ${isbn} ("${judul}"), dilewati`); return; }
       isbnTerpakai.add(isbn);
+    } else if (judulTerpakai.has(kunciJudul)) {
+      // Judul hanya jadi kunci duplikat bila baris tidak punya ISBN sendiri (ISBN beda = edisi beda).
+      peringatan.push(`baris ${no}: judul ganda "${judul}", dilewati`); return;
     }
+    judulTerpakai.add(kunciJudul);
     if (hargaBeli === 0) peringatan.push(`baris ${no}: harga beli 0 untuk "${judul}" (HPP 0)`);
     buku.push({ judul, penulis: String(b.author ?? '').trim() || null, isbn, hargaBeli, hargaJual });
   });

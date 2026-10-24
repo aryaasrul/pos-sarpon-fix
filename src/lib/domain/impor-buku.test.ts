@@ -35,6 +35,25 @@ describe('siapkanBuku', () => {
     expect(h.buku).toHaveLength(1);
     expect(h.peringatan.join('\n')).toContain('ISBN ganda');
   });
+  it('melewati judul ganda tanpa ISBN dalam file', () => {
+    const h = siapkanBuku([lama({ title: 'Sama' }), lama({ title: 'Sama' })]);
+    expect(h.buku).toHaveLength(1);
+    expect(h.peringatan.join('\n')).toContain('judul ganda');
+  });
+  it('judul ganda tidak peka huruf besar-kecil dan spasi', () => {
+    const h = siapkanBuku([lama({ title: 'Sama' }), lama({ title: '  sAMA ' })]);
+    expect(h.buku).toHaveLength(1);
+  });
+  it('baris tanpa ISBN dengan judul yang sudah dipakai baris ber-ISBN dilewati', () => {
+    const h = siapkanBuku([lama({ title: 'Sama', isbn: '1' }), lama({ title: 'Sama' })]);
+    expect(h.buku).toHaveLength(1);
+    expect(h.peringatan.join('\n')).toContain('judul ganda');
+  });
+  it('judul sama dengan ISBN berbeda dianggap buku berbeda (edisi)', () => {
+    const h = siapkanBuku([lama({ title: 'Sama', isbn: '1' }), lama({ title: 'Sama', isbn: '2' })]);
+    expect(h.buku).toHaveLength(2);
+    expect(h.peringatan).toEqual([]);
+  });
   it('melewati harga bukan angka atau negatif', () => {
     const h = siapkanBuku([lama({ selling_price: 'abc' }), lama({ title: 'B', purchase_price: '-1' })]);
     expect(h.buku).toHaveLength(0);
