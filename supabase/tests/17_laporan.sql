@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(10);
+select plan(14);
 
 select has_function('public', 'laporan_laba_rugi', 'laporan_laba_rugi() ada');
 select has_function('public', 'laporan_arus_kas', 'laporan_arus_kas() ada');
@@ -34,6 +34,15 @@ select public.catat_kas(620, 'modal_masuk', 5000000, 'modal');    -- BUKAN penda
 select public.catat_kas(620, 'prive', 200000, 'ambil pribadi');   -- BUKAN beban
 select public.catat_keluar_stok(970, 20, 'waste', 'dial-in');     -- susut 20×145 = 2900
 reset role;
+
+select is((select gelas from public.untung_per_lot() where lot_id = 970),
+  2::numeric, 'owner dapat membaca jumlah gelas per lot sebagai numeric');
+select is((select pendapatan from public.untung_per_lot() where lot_id = 970),
+  6000::numeric, 'pendapatan per lot cocok dengan transaksi');
+select is((select hpp from public.untung_per_lot() where lot_id = 970),
+  4350::numeric, 'HPP per lot cocok dengan takaran terjual');
+select is((select susut_gram from public.untung_per_lot() where lot_id = 970),
+  20::numeric, 'susut per lot terpisah dari gelas terjual');
 
 select is(
   (select pendapatan from public.laporan_laba_rugi(current_date - 1, current_date + 1)),
