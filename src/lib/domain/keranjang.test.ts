@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tambah, ubahQty, totalKeranjang, kunciBaris, type BarisKeranjang } from './keranjang';
+import { tambah, ubahQty, totalKeranjang, kunciBaris, bolehTambah, type BarisKeranjang } from './keranjang';
 
 const v60Gayo: Omit<BarisKeranjang, 'qty'> = {
   produkId: 1, bahanBeanId: 10, nama: 'V60', beanNama: 'Gayo', harga: 6000
@@ -36,5 +36,17 @@ describe('keranjang', () => {
     isi = ubahQty(isi, kunciBaris(isi[0]), 3);
     isi = tambah(isi, v60Kenya);
     expect(totalKeranjang(isi)).toBe(3 * 6000 + 7000);
+  });
+});
+
+describe('bolehTambah', () => {
+  it('tanpa batas bila stok null', () => expect(bolehTambah(99, null)).toBe(true));
+  it('boleh selama jumlah di keranjang kurang dari stok', () => {
+    expect(bolehTambah(0, 2)).toBe(true);
+    expect(bolehTambah(1, 2)).toBe(true);
+  });
+  it('tidak boleh saat jumlah sudah sama dengan stok', () => {
+    expect(bolehTambah(2, 2)).toBe(false);
+    expect(bolehTambah(0, 0)).toBe(false);
   });
 });

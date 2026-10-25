@@ -37,3 +37,9 @@ export function ubahQty(
 export function totalKeranjang(isi: BarisKeranjang[]): number {
   return isi.reduce((jml, b) => jml + b.harga * b.qty, 0);
 }
+
+/** Buku punya stok terbatas; menu lain memakai null (tanpa batas).
+ *  Ini hanya kenyamanan layar: penjaga sebenarnya ada di buat_transaksi. */
+export function bolehTambah(qtyDiKeranjang: number, stok: number | null): boolean {
+  return stok === null || qtyDiKeranjang < stok;
+}

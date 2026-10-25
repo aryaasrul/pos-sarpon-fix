@@ -3,6 +3,7 @@
   import Tombol from '$lib/ui/Tombol.svelte';
   import Kolom from '$lib/ui/Kolom.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
+  import TabKatalog from '$lib/ui/TabKatalog.svelte';
   import { rupiah } from '$lib/domain/format';
 
   let { data, form } = $props();
@@ -22,7 +23,7 @@
     </div>
   </div>
 
-  <nav class="tab-katalog" aria-label="Jenis katalog"><a href="/katalog/produk" aria-current="page">Produk</a><a href="/katalog/bahan">Bahan & bean</a></nav>
+  <TabKatalog aktif="produk" />
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
@@ -46,7 +47,7 @@
       {#if mode === 'tetap'}
         <Kolom label="Harga tetap (Rp)" name="harga_tetap" type="number" required />
       {:else}
-        <Kolom label="Margin" name="margin" type="number" step="0.01" value="0.3" />
+        <Kolom label="Kenaikan dari HPP (%)" name="margin" type="number" min="0" max="999.99" step="0.01" value="30" required />
         <Kolom label="Pembulatan (Rp)" name="pembulatan" type="number" value="1000" />
         <Kolom label="Biaya lain per porsi (Rp)" name="biaya_lain" type="number" value="0" />
       {/if}

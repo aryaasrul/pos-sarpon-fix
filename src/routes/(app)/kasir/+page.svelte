@@ -1,12 +1,15 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { beforeNavigate } from '$app/navigation';
+  import type { SubmitFunction } from '@sveltejs/kit';
+  import { siapkanPembayaran, type Pembayaran } from '$lib/domain/pembayaran';
   import Tombol from '$lib/ui/Tombol.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
   import Ikon from '$lib/ui/Ikon.svelte';
   import { tick, untrack } from 'svelte';
   import { rupiah } from '$lib/domain/format';
   import {
-    tambah, ubahQty, totalKeranjang, kunciBaris, type BarisKeranjang
+    tambah, ubahQty, totalKeranjang, kunciBaris, bolehTambah, type BarisKeranjang
   } from '$lib/domain/keranjang';
 
   let { data, form } = $props();
@@ -17,21 +20,35 @@
   let pencarian = $state('');
   let filter = $state('semua');
   let mengirim = $state(false);
+  let pending = $state<Pembayaran | null>(null);
+  let pesanPembayaran = $state('');
+  beforeNavigate(({ cancel }) => { if (pending) cancel(); });
   let dialogPesanan = $state<HTMLDialogElement>();
   let tombolProses = $state<HTMLButtonElement>();
   async function bukaPesanan() {
     await tick();
     dialogPesanan?.showModal();
   }
+  const stokBuku = $derived(new Map(data.stokBuku.map((b) => [b.produk_id, b.stok])));
+  const stokMenu = (m: (typeof data.menu)[number]): number | null => stokBuku.get(m.produk_id) ?? null;
+  const qtyDiKeranjang = (m: (typeof data.menu)[number]) =>
+    isi.find((b) => b.produkId === m.produk_id && b.bahanBeanId === m.bahan_bean_id)?.qty ?? 0;
+  const bisaTambah = (m: (typeof data.menu)[number]) => bolehTambah(qtyDiKeranjang(m), stokMenu(m));
+  const cocokFilter = (m: (typeof data.menu)[number]) =>
+    filter === 'semua' ||
+    (filter === 'bean' && m.bahan_bean_id !== null) ||
+    (filter === 'buku' && stokBuku.has(m.produk_id)) ||
+    (filter === 'lain' && m.bahan_bean_id === null && !stokBuku.has(m.produk_id));
   const menuTerlihat = $derived(data.menu.filter((m) =>
-    `${m.produk_nama} ${m.bean_nama ?? ''}`.toLowerCase().includes(pencarian.toLowerCase()) &&
-    (filter === 'semua' || (filter === 'bean' ? m.bahan_bean_id !== null : m.bahan_bean_id === null))
+    `${m.produk_nama} ${m.bean_nama ?? ''}`.toLowerCase().includes(pencarian.toLowerCase()) && cocokFilter(m)
   ));
   const jumlahItem = $derived(isi.reduce((n, b) => n + b.qty, 0));
 
   const total = $derived(totalKeranjang(isi));
 
   function pilih(m: (typeof data.menu)[number]) {
+    if (pending) return;
+    if (!bisaTambah(m)) return;
     isi = tambah(isi, {
       produkId: m.produk_id,
       bahanBeanId: m.bahan_bean_id,
@@ -45,13 +62,33 @@
     isi.map((b) => ({ produk_id: b.produkId, bahan_bean_id: b.bahanBeanId, qty: b.qty }))
   ));
 
-  $effect(() => {
-    if (form?.berhasil) {
-      isi = [];
-      kunciIdem = crypto.randomUUID();
-      dialogPesanan?.close();
-    }
-  });
+  const kirimPembayaran: SubmitFunction = ({ formData, cancel }) => {
+    if (mengirim) { cancel(); return; }
+    pending = siapkanPembayaran(pending, muatan, wadahId, kunciIdem);
+    formData.set('items', pending.items);
+    formData.set('wadah_id', String(pending.wadahId));
+    formData.set('kunci_idempotensi', pending.kunci);
+    mengirim = true;
+    pesanPembayaran = '';
+    return async ({ result, update }) => {
+      try {
+        if (result.type === 'success' && result.data?.berhasil) {
+          isi = [];
+          pending = null;
+          kunciIdem = crypto.randomUUID();
+          dialogPesanan?.close();
+          await update({ reset: false });
+        } else if (result.type === 'failure' && result.data?.pastiDitolak === true) {
+          pending = null;
+          kunciIdem = crypto.randomUUID();
+          await update({ reset: false });
+        } else {
+          // applyAction(error) akan mengganti halaman dan membuang snapshot.
+          pesanPembayaran = 'Hasil pembayaran belum dapat dipastikan. Pesanan dikunci. Tekan Coba lagi untuk memeriksa atau menyimpan pesanan yang sama. Jangan muat ulang atau tinggalkan halaman.';
+        }
+      } finally { mengirim = false; }
+    };
+  };
 </script>
 
 <svelte:head><title>Kasir — Toko Terang</title></svelte:head>
@@ -74,7 +111,7 @@
   <div class="area-menu">
     <label class="pencarian-menu"><Ikon nama="cari" /><input type="search" bind:value={pencarian} placeholder="Cari produk atau bean…" aria-label="Cari produk atau bean" /><kbd>/</kbd></label>
     <div class="filter-menu" aria-label="Filter menu">
-      {#each [{ nilai: 'semua', nama: 'Semua menu' }, { nilai: 'bean', nama: 'Dengan bean' }, { nilai: 'lain', nama: 'Menu lainnya' }] as tab}
+      {#each [{ nilai: 'semua', nama: 'Semua menu' }, { nilai: 'bean', nama: 'Dengan bean' }, { nilai: 'lain', nama: 'Menu lainnya' }, { nilai: 'buku', nama: 'Buku' }] as tab}
         <button type="button" aria-pressed={filter === tab.nilai} onclick={() => filter = tab.nilai}>{tab.nama}</button>
       {/each}
       <span>{menuTerlihat.length} pilihan</span>
@@ -86,6 +123,7 @@
         <button
           type="button"
           onclick={() => pilih(m)}
+          disabled={pending !== null || !bisaTambah(m)}
           class="pilih-produk"
           aria-label="Tambah {m.produk_nama}{m.bean_nama ? ` — ${m.bean_nama}` : ''}"
         >
@@ -94,15 +132,16 @@
           <span class="nama-menu">{m.produk_nama}</span>
           {#if m.bean_nama}
             <span class="block text-xs text-stone-500">{m.bean_nama}</span>
+          {:else if stokBuku.has(m.produk_id)}<span class="block text-xs {stokMenu(m) === 0 ? 'text-red-600' : 'text-stone-500'}">{stokMenu(m) === 0 ? 'Stok habis' : `Stok ${stokMenu(m)}`}</span>
           {:else}<span class="block text-xs text-stone-500">Menu toko</span>
           {/if}
           <span class="harga-menu">{rupiah(m.harga_jual)}</span>
           </span>
         </button>
         <div class="jumlah-menu">
-          <button type="button" aria-label="Kurangi {m.produk_nama}" disabled={!baris} onclick={() => { if (baris) isi = ubahQty(isi, kunciBaris(baris), baris.qty - 1); }}>−</button>
+          <button type="button" aria-label="Kurangi {m.produk_nama}" disabled={!baris || pending !== null} onclick={() => { if (baris && !pending) isi = ubahQty(isi, kunciBaris(baris), baris.qty - 1); }}>−</button>
           <span aria-label="Jumlah {m.produk_nama}">{baris?.qty ?? 0}</span>
-          <button type="button" aria-label="Tambah {m.produk_nama}" onclick={() => pilih(m)}>+</button>
+          <button type="button" disabled={pending !== null || !bisaTambah(m)} aria-label="Tambah {m.produk_nama}" onclick={() => pilih(m)}>+</button>
         </div>
       </li>
     {:else}
@@ -130,12 +169,14 @@
             <div class="flex items-center gap-2">
               <button
                 type="button" aria-label="Kurangi"
+                disabled={pending !== null}
                 class="size-8 rounded-lg bg-stone-100 font-bold"
                 onclick={() => (isi = ubahQty(isi, kunciBaris(b), b.qty - 1))}
               >−</button>
               <span class="w-6 text-center font-medium">{b.qty}</span>
               <button
                 type="button" aria-label="Tambah"
+                disabled={pending !== null}
                 class="size-8 rounded-lg bg-stone-100 font-bold"
                 onclick={() => (isi = ubahQty(isi, kunciBaris(b), b.qty + 1))}
               >+</button>
@@ -144,10 +185,9 @@
         {/each}
       </ul>
 
-      <form method="POST" action="?/simpan" class="pembayaran" use:enhance={() => {
-        mengirim = true;
-        return async ({ update }) => { try { await update(); } finally { mengirim = false; } };
-      }}>
+      {#if pesanPembayaran}<Pesan jenis="galat">{pesanPembayaran}</Pesan>{/if}
+      {#if form?.pesan && !form.berhasil}<Pesan jenis="galat">{form.pesan}</Pesan>{/if}
+      <form method="POST" action="?/simpan" class="pembayaran" use:enhance={kirimPembayaran}>
         <input type="hidden" name="items" value={muatan} />
         <input type="hidden" name="kunci_idempotensi" value={kunciIdem} />
 
@@ -155,6 +195,7 @@
           <span class="mb-1 block text-sm font-medium text-stone-600">Bayar lewat</span>
           <select
             name="wadah_id" bind:value={wadahId}
+            disabled={pending !== null}
             class="w-full rounded-lg border border-stone-300 px-3 py-2.5"
           >
             {#each data.wadah as w (w.id)}
@@ -167,7 +208,7 @@
           <span>Total</span><span>{rupiah(total)}</span>
         </div>
 
-        <Tombol type="submit" disabled={!data.adaShift || mengirim || !data.wadah.length}>{mengirim ? 'Menyimpan…' : 'Simpan transaksi'}<Ikon nama="panah" ukuran={18} /></Tombol>
+        <Tombol type="submit" disabled={mengirim || (!pending && (!data.adaShift || !data.wadah.length))}>{mengirim ? 'Menyimpan…' : pending ? 'Coba lagi' : 'Simpan transaksi'}<Ikon nama="panah" ukuran={18} /></Tombol>
       </form>
     {:else}
       <div class="keadaan-kosong"><Ikon nama="tas" ukuran={40} /><strong>Mulai dari menu favorit</strong>Pilih produk di daftar menu.<br />Pesananmu akan muncul di sini.</div>

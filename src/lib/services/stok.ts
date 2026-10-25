@@ -23,14 +23,17 @@ export async function daftarStok(db: Db): Promise<BarisStok[]> {
   const peta = new Map(bahan.data.map((b) => [b.id, b]));
 
   return stok.data
-    .filter((s) => peta.has(s.id))
-    .map((s) => ({
+    .flatMap((s) => {
+      if (s.id === null || s.nama === null) throw new Error('Data stok tidak memiliki identitas bahan');
+      const b = peta.get(s.id);
+      if (!b) return [];
+      return [{
       id: s.id, nama: s.nama, satuan: s.satuan as BarisStok['satuan'],
-      jenis: peta.get(s.id)!.jenis as BarisStok['jenis'],
+      jenis: b.jenis as BarisStok['jenis'],
       stok: Number(s.stok),
-      ambang_stok: peta.get(s.id)!.ambang_stok === null
-        ? null : Number(peta.get(s.id)!.ambang_stok)
-    }))
+      ambang_stok: b.ambang_stok === null ? null : Number(b.ambang_stok)
+      }];
+    })
     .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 }
 
@@ -38,11 +41,14 @@ export async function stokMenipis(db: Db): Promise<BarisStok[]> {
   const { data, error } = await db.from('v_stok_menipis')
     .select('id, nama, satuan, stok, ambang_stok');
   if (error) throw new Error(`Gagal memuat peringatan stok: ${error.message}`);
-  return data.map((r) => ({
+  return data.map((r) => {
+    if (r.id === null || r.nama === null) throw new Error('Peringatan stok tidak memiliki identitas bahan');
+    return {
     id: r.id, nama: r.nama, satuan: r.satuan as BarisStok['satuan'],
     jenis: 'bean' as const,
     stok: Number(r.stok), ambang_stok: Number(r.ambang_stok)
-  }));
+    };
+  });
 }
 
 export async function gerakanBahan(

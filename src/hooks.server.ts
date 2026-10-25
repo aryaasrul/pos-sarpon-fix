@@ -1,11 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
+import type { DbSchema } from '$lib/server/supabase';
 import { redirect, type Handle } from '@sveltejs/kit';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 
 const RUTE_PUBLIK = ['/masuk'];
 
 export const handle: Handle = async ({ event, resolve }) => {
-  event.locals.supabase = createServerClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
+  event.locals.supabase = createServerClient<DbSchema>(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => event.cookies.getAll(),
       setAll: (daftar) => {
@@ -28,7 +29,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       .eq('id', data.user.id)
       .maybeSingle();
 
-    return { user: data.user, peran: baris?.peran ?? null };
+    const peran = baris?.peran;
+    return { user: data.user, peran: peran === 'owner' || peran === 'kasir' ? peran : null };
   };
 
   const { user } = await event.locals.sesiAman();

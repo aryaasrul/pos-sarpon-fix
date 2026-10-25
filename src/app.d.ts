@@ -1,9 +1,10 @@
-import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { User } from '@supabase/supabase-js';
+import type { Db } from '$lib/server/supabase';
 
 declare global {
   namespace App {
     interface Locals {
-      supabase: SupabaseClient;
+      supabase: Db;
       sesiAman: () => Promise<{ user: User | null; peran: 'owner' | 'kasir' | null }>;
     }
     interface PageData {

@@ -43,7 +43,7 @@ export async function gerakanKas(db: Db, batas = 100): Promise<GerakanKas[]> {
     .order('terjadi_pada', { ascending: false })
     .limit(batas);
   if (error) throw new Error(`Gagal memuat gerakan kas: ${error.message}`);
-  return (data as unknown as GerakanKas[]).map((g) => ({ ...g, jumlah: Number(g.jumlah) }));
+  return data.map((g) => ({ ...g, jumlah: Number(g.jumlah) }));
 }
 
 /** Jumlah SELALU positif. Arah ditentukan kategori di dalam RPC. */

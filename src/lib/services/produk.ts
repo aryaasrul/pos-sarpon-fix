@@ -16,10 +16,10 @@ export async function daftarProduk(db: Db): Promise<Produk[]> {
 
 export async function simpanProduk(
   db: Db,
-  isi: Omit<Produk, 'id'> & { id?: number }
+  isi: Omit<Produk, 'id'>
 ): Promise<number> {
   const { data, error } = await db.from('produk')
-    .upsert(isi as never).select('id').single();
+    .upsert(isi).select('id').single();
   if (error) throw new Error(`Gagal menyimpan produk: ${error.message}`);
   return (data as { id: number }).id;
 }

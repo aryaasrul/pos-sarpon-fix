@@ -41,10 +41,12 @@ export type Database = {
           catatan: string | null
           dibuat_pada: string
           id: number
+          isbn: string | null
           jenis: string
           kelompok: string | null
           lacak_stok: boolean
           nama: string
+          penulis: string | null
           proses: string | null
           roaster: string | null
           satuan: string
@@ -57,10 +59,12 @@ export type Database = {
           catatan?: string | null
           dibuat_pada?: string
           id?: never
+          isbn?: string | null
           jenis: string
           kelompok?: string | null
           lacak_stok?: boolean
           nama: string
+          penulis?: string | null
           proses?: string | null
           roaster?: string | null
           satuan: string
@@ -73,10 +77,12 @@ export type Database = {
           catatan?: string | null
           dibuat_pada?: string
           id?: never
+          isbn?: string | null
           jenis?: string
           kelompok?: string | null
           lacak_stok?: boolean
           nama?: string
+          penulis?: string | null
           proses?: string | null
           roaster?: string | null
           satuan?: string
@@ -117,6 +123,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "bahan"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bahan_harga_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["bahan_id"]
           },
           {
             foreignKeyName: "bahan_harga_bahan_id_fkey"
@@ -355,6 +368,13 @@ export type Database = {
             foreignKeyName: "resep_baris_bahan_id_fkey"
             columns: ["bahan_id"]
             isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["bahan_id"]
+          },
+          {
+            foreignKeyName: "resep_baris_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
             referencedRelation: "v_stok_bahan"
             referencedColumns: ["id"]
           },
@@ -417,6 +437,13 @@ export type Database = {
             referencedRelation: "produk"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "resep_versi_produk_id_fkey"
+            columns: ["produk_id"]
+            isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["produk_id"]
+          },
         ]
       }
       shift: {
@@ -468,6 +495,7 @@ export type Database = {
         Row: {
           bahan_id: number
           catatan: string | null
+          client_request_id: string | null
           dicatat_oleh: string | null
           id: number
           jenis: string
@@ -479,6 +507,7 @@ export type Database = {
         Insert: {
           bahan_id: number
           catatan?: string | null
+          client_request_id?: string | null
           dicatat_oleh?: string | null
           id?: never
           jenis: string
@@ -490,6 +519,7 @@ export type Database = {
         Update: {
           bahan_id?: number
           catatan?: string | null
+          client_request_id?: string | null
           dicatat_oleh?: string | null
           id?: never
           jenis?: string
@@ -505,6 +535,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "bahan"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stok_gerakan_bahan_id_fkey"
+            columns: ["bahan_id"]
+            isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["bahan_id"]
           },
           {
             foreignKeyName: "stok_gerakan_bahan_id_fkey"
@@ -665,6 +702,13 @@ export type Database = {
             foreignKeyName: "transaksi_item_bahan_bean_id_fkey"
             columns: ["bahan_bean_id"]
             isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["bahan_id"]
+          },
+          {
+            foreignKeyName: "transaksi_item_bahan_bean_id_fkey"
+            columns: ["bahan_bean_id"]
+            isOneToOne: false
             referencedRelation: "v_stok_bahan"
             referencedColumns: ["id"]
           },
@@ -681,6 +725,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "produk"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaksi_item_produk_id_fkey"
+            columns: ["produk_id"]
+            isOneToOne: false
+            referencedRelation: "v_buku"
+            referencedColumns: ["produk_id"]
           },
           {
             foreignKeyName: "transaksi_item_resep_versi_id_fkey"
@@ -758,6 +809,20 @@ export type Database = {
       }
     }
     Views: {
+      v_buku: {
+        Row: {
+          aktif: boolean | null
+          bahan_id: number | null
+          harga_beli: number | null
+          harga_jual: number | null
+          isbn: string | null
+          judul: string | null
+          penulis: string | null
+          produk_id: number | null
+          stok: number | null
+        }
+        Relationships: []
+      }
       v_harga_produk: {
         Row: {
           bahan_bean_id: number | null
@@ -847,6 +912,16 @@ export type Database = {
         }
         Returns: number
       }
+      catat_pembelian_buku: {
+        Args: {
+          p_buku_id: number
+          p_client_request_id: string
+          p_harga_total: number
+          p_jumlah: number
+          p_wadah_id: number
+        }
+        Returns: number
+      }
       harga_bahan: {
         Args: { p_bahan_id: number; p_tanggal?: string }
         Returns: number
@@ -900,6 +975,33 @@ export type Database = {
           nama: string
           saldo: number
         }[]
+      }
+      simpan_bahan_non_bean: {
+        Args: {
+          p_bahan_id?: number
+          p_berlaku_dari: string
+          p_harga_total: number
+          p_jumlah_kemasan: number
+          p_nama: string
+          p_satuan: string
+        }
+        Returns: number
+      }
+      simpan_buku: {
+        Args: {
+          p_aktif?: boolean
+          p_buku_id?: number
+          p_harga_beli: number
+          p_harga_jual: number
+          p_isbn: string
+          p_judul: string
+          p_penulis: string
+        }
+        Returns: number
+      }
+      simpan_resep_baru: {
+        Args: { p_baris: Json; p_catatan?: string; p_produk_id: number }
+        Returns: number
       }
       tes_buat_pengguna: {
         Args: { p_id: string; p_nama: string; p_peran: string }

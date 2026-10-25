@@ -29,9 +29,9 @@ export async function resepAktif(
   return {
     id: versi.id,
     versi: versi.versi,
-    baris: (baris as unknown as Array<BarisResep & { bahan: { nama: string } | null }>)
+    baris: baris
       .map((b) => ({
-        peran: b.peran, bahan_id: b.bahan_id,
+        peran: b.peran as BarisResep['peran'], bahan_id: b.bahan_id,
         bahan_nama: b.bahan?.nama, jumlah: Number(b.jumlah)
       }))
   };
