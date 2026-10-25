@@ -1,7 +1,7 @@
 begin;
 \set bantu_disertakan on
 \i _bantu.sql
-select plan(18);
+select plan(19);
 
 select has_function('public', 'catat_pembelian_buku', 'catat_pembelian_buku() ada');
 
@@ -16,6 +16,10 @@ insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system
 select tes_jadi('71111111-1111-1111-1111-111111111111');
 do $$ begin perform public.simpan_buku('Buku Uji', null, null, 40000, 70000); end $$;
 reset role;
+
+-- Baris non-beli yang memakai kunci tetap (untuk uji replay).
+insert into public.stok_gerakan (bahan_id, jenis, jumlah, client_request_id)
+  values (940, 'koreksi', 1, '82222222-2222-2222-2222-222222222222');
 
 select ok(
   not has_function_privilege('anon',
@@ -88,6 +92,14 @@ select is((select count(*)::int from public.stok_gerakan
   'tetap satu baris stok_gerakan');
 select is((select count(*)::int from public.kas_gerakan where kategori_kode = 'belanja_bahan'), 1,
   'tetap satu baris kas_gerakan');
+
+-- Kunci milik baris non-beli tidak boleh memicu replay: insert tetap ditolak unik.
+select throws_ok(
+  $$ select public.catat_pembelian_buku(
+       (select bahan_id from public.v_buku where judul = 'Buku Uji'),
+       1, 1000, 703, '82222222-2222-2222-2222-222222222222') $$,
+  '23505', null, 'kunci milik baris non-beli tidak memicu replay (insert tetap ditolak unik)'
+);
 
 -- Atomik: wadah tidak ada -> FK gagal di langkah terakhir; stok tidak ikut bertambah.
 select throws_ok(

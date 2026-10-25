@@ -6,7 +6,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const { peran } = await locals.sesiAman();
   const semua = await daftarBuku(locals.supabase);
   const owner = peran === 'owner';
-  return { buku: owner ? semua : semua.filter((b) => b.aktif), owner, tersimpan: url.searchParams.has('tersimpan') };
+  // Harga beli hanya untuk owner: kasir tidak boleh menerimanya di data halaman.
+  const buku = owner ? semua : semua.filter((b) => b.aktif).map((b) => ({ ...b, harga_beli: null }));
+  return { buku, owner, tersimpan: url.searchParams.has('tersimpan') };
 };
 
 export const actions: Actions = {

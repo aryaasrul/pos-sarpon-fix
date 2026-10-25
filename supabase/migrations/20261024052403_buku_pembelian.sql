@@ -26,7 +26,7 @@ begin
 
   -- Ulangan dari request yang sama mengembalikan hasil lama tanpa menulis apa pun.
   select id into v_gerak from public.stok_gerakan
-   where client_request_id = p_client_request_id;
+   where client_request_id = p_client_request_id and jenis = 'beli';
   if found then
     return v_gerak;
   end if;

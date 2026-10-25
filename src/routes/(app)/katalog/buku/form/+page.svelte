@@ -37,7 +37,7 @@
     {#key form?.nilai?.judul ?? data.buku?.bahan_id ?? 'baru'}
       <Kolom label="Judul" name="judul" required value={nilai('judul', data.buku?.judul)} placeholder="Contoh: Atomic Habits" />
       <Kolom label="Penulis (opsional)" name="penulis" value={nilai('penulis', data.buku?.penulis)} />
-      <Kolom label="ISBN (opsional)" name="isbn" inputmode="numeric" value={nilai('isbn', data.buku?.isbn)} />
+      <Kolom label="ISBN (opsional)" name="isbn" inputmode="text" value={nilai('isbn', data.buku?.isbn)} />
       <Kolom label="Harga jual (Rp)" name="harga_jual" type="number" inputmode="numeric" min="0" step="any" required
              value={nilai('harga_jual', data.buku?.harga_jual)} />
       <Kolom label={data.buku ? 'Harga beli baru (Rp), kosongkan bila tidak berubah' : 'Harga beli (Rp)'}

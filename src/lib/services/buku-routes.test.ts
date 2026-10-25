@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { actions as aksiDaftar } from '../../routes/(app)/katalog/buku/+page.server';
+import { actions as aksiDaftar, load as muatDaftar } from '../../routes/(app)/katalog/buku/+page.server';
 import { actions as aksiForm } from '../../routes/(app)/katalog/buku/form/+page.server';
 import { actions as aksiBeli } from '../../routes/(app)/katalog/buku/beli/+page.server';
 
@@ -76,5 +76,30 @@ describe('ubahAktif', () => {
   });
   it('buku yang tidak ada dijawab 404', async () => {
     expect(await aksiDaftar.ubahAktif(event({ buku_id: '99', aktif: 'ya' }) as never)).toMatchObject({ status: 404 });
+  });
+});
+
+describe('daftar buku (load)', () => {
+  const semuaBuku = [
+    { ...bukuView[0] },
+    { ...bukuView[0], produk_id: 2, bahan_id: 8, judul: 'Nonaktif', harga_beli: 40000, aktif: false }
+  ];
+  function eventLoad(peran: string) {
+    return {
+      url: new URL('http://localhost/katalog/buku'),
+      locals: {
+        sesiAman: async () => ({ peran }),
+        supabase: { from: vi.fn().mockReturnValue({ select: () => ({ order: async () => ({ data: semuaBuku, error: null }) }) }) }
+      }
+    };
+  }
+  it('kasir: harga beli dikosongkan dan buku nonaktif tidak ikut', async () => {
+    const hasil = (await muatDaftar(eventLoad('kasir') as never)) as { buku: { harga_beli: number | null; aktif: boolean }[] };
+    expect(hasil.buku).toHaveLength(1);
+    expect(hasil.buku.every((b) => b.harga_beli === null && b.aktif)).toBe(true);
+  });
+  it('owner: harga beli dipertahankan dan semua buku tampil', async () => {
+    const hasil = (await muatDaftar(eventLoad('owner') as never)) as { buku: { harga_beli: number | null }[] };
+    expect(hasil.buku.map((b) => b.harga_beli)).toEqual([60000, 40000]);
   });
 });
