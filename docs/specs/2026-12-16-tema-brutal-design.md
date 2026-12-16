@@ -58,5 +58,21 @@ atau database.**
 - `prefers-reduced-motion`: semua animasi dimatikan (aturan sudah ada, dipertahankan).
 
 ## Verifikasi
-`npm run cek`, `npm test`, `npm run build` lolos; halaman Masuk dicek di browser.
-Halaman setelah login belum bisa dicek di browser karena Supabase lokal tidak berjalan.
+Per 16 Des 2026 (plan `docs/plans/2026-12-16-tema-brutal.md`):
+
+- `npm run cek` 0 error/warning, `npm test` 120/120 (termasuk `src/lib/ui/ikon-data.test.ts`
+  yang memastikan setiap nama ikon terdaftar), `npm run build` berhasil.
+- **Masuk**: dicek di browser dengan server dev biasa.
+- **Halaman setelah login**: Supabase lokal belum berjalan (Docker belum terpasang), jadi
+  dicek lewat halaman pratinjau sementara berisi data contoh (tidak di-commit):
+  Kasir (+ bar total, sheet pesanan), Katalog Produk, Bahan & bean, Bahan non-bean, Buku,
+  Beli buku, Form buku, Resep, Kas, Catat pengeluaran, Tutup kasir, Shift, Dasbor,
+  Untung per lot, Riwayat (+ form pembatalan), Detail stok.
+- Lebar 375 px dan 1280 px untuk semua halaman di atas. Lebar 320 px dengan teks panjang,
+  nominal Rp 11 digit, dan form galat untuk semua halaman Task 2–4: tidak ada scroll horizontal.
+- Gerakan dikurangi: isi aturan `@media (prefers-reduced-motion: reduce)` dari CSSOM diterapkan
+  paksa. Hasilnya animasi `none`, opacity 1, transisi indikator 0s, dan tidak ada animasi berjalan.
+  Emulasi media asli tidak tersedia di alat browser yang dipakai.
+- **Belum**: uji dengan data asli Supabase, dan uji di perangkat HP sungguhan.
+- Halaman Laporan dan Stok (indeks) hanya diubah blok `<style>`-nya. Keduanya belum dilihat
+  di browser dengan data.
