@@ -8,6 +8,7 @@
 
   let { data, form } = $props();
   let bukaForm = $state(false);
+  let bukaStokAwal = $state(false);
 </script>
 
 <svelte:head><title>Bahan — Toko Terang</title></svelte:head>
@@ -21,6 +22,14 @@
   </div>
 
   <TabKatalog aktif="bahan" />
+
+  {#if data.peran === 'owner'}
+    <div class="flex justify-end">
+      <Tombol jenis="kedua" onclick={() => (bukaStokAwal = !bukaStokAwal)} aria-expanded={bukaStokAwal} aria-controls="form-stok-awal-bean">
+        {bukaStokAwal ? 'Batal stok awal' : '+ Stok awal lot bean'}
+      </Tombol>
+    </div>
+  {/if}
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
@@ -53,6 +62,28 @@
       </p>
 
       <div class="aksi-form"><Tombol jenis="kedua" onclick={() => bukaForm = false}>Batal</Tombol><Tombol type="submit">Simpan pembelian bean</Tombol></div>
+    </form>
+  {/if}
+
+  {#if bukaStokAwal && data.peran === 'owner'}
+    <form id="form-stok-awal-bean" method="POST" action="?/stokAwalBean" class="formulir-katalog flex flex-col gap-3 rounded-xl bg-white p-4
+                                                   shadow-sm" use:enhance>
+      <h2 class="font-semibold">Stok awal lot bean (tanpa kas)</h2>
+      <p class="keterangan-halaman">Untuk bean yang sudah ada saat peralihan. Bean yang baru dibeli pakai Pembelian.</p>
+      <Kolom label="Nama lot" name="nama" required placeholder="Gayo Wine Natural — Lot Juli" />
+      <Kolom label="Kelompok (opsional)" name="kelompok" placeholder="Gayo Wine Natural" />
+      <Kolom label="Roaster" name="roaster" />
+      <Kolom label="Proses" name="proses" placeholder="natural / washed / honey" />
+      <Kolom label="Tanggal roast" name="tgl_roast" type="date" />
+      <Kolom label="Berat hasil timbang (gram)" name="gram" type="number" step="0.1" min="0.1" required placeholder="750" />
+      <Kolom label="Harga per gram (Rp)" name="harga_per_gram" type="number" step="0.01" min="0.01" required placeholder="295" />
+
+      <p class="text-xs text-stone-500">
+        Stok lot langsung bertambah sebesar berat timbangan. Kas tidak berubah karena
+        bean ini sudah dibayar sebelum aplikasi dipakai.
+      </p>
+
+      <div class="aksi-form"><Tombol jenis="kedua" onclick={() => bukaStokAwal = false}>Batal</Tombol><Tombol type="submit">Simpan stok awal</Tombol></div>
     </form>
   {/if}
 
