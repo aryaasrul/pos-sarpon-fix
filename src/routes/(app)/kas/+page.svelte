@@ -152,8 +152,9 @@
 </section>
 
 <style>
-  .saldo-utama { margin-top: 8px; }
-  .saldo-utama > p:last-of-type { font-size: clamp(28px, 4vw, 42px); letter-spacing: -1.5px; margin-top: 12px; }
-  .saldo-utama ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 24px; padding-top: 20px; }
-  .saldo-utama li { flex-direction: column; gap: 8px; }
+  .saldo-utama { margin-top: 8px; box-shadow: 5px 5px 0 0 var(--mustard) !important; }
+  .saldo-utama > p:first-child { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .saldo-utama > p:last-of-type { font-size: clamp(30px, 4vw, 42px); font-weight: 800; letter-spacing: -1px; margin-top: 8px; }
+  .saldo-utama ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; }
+  .saldo-utama li { flex-direction: column; gap: 4px; padding: 10px 12px; border: var(--garis); background: var(--kertas); }
 </style>

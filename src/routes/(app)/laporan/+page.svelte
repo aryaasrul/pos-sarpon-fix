@@ -117,12 +117,12 @@
 </section>
 
 <style>
-  .ringkasan-laporan { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0; }
-  .ringkasan-laporan > div { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 5px #0000000f; }
-  .ringkasan-laporan p { font-size: 12px; color: #777b82; }
-  .ringkasan-laporan strong { display: block; font-size: clamp(20px, 3vw, 32px); letter-spacing: -1px; margin: 14px 0 12px; }
-  .ringkasan-laporan span { font-size: 11px; color: #777b82; }
-  .ringkasan-laporan .hasil-bersih { background: #fff; }
-  .ringkasan-laporan .rugi { color: #b54141; }
+  .ringkasan-laporan { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0; }
+  .ringkasan-laporan > div { padding: 16px; background: var(--putih); border: var(--garis); box-shadow: var(--bayangan); }
+  .ringkasan-laporan p, .ringkasan-laporan span { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--kopi); }
+  .ringkasan-laporan strong { display: block; font-size: clamp(20px, 3vw, 30px); font-weight: 800; letter-spacing: -.5px; margin: 10px 0 8px; }
+  .ringkasan-laporan .hasil-bersih { background: var(--tinta); color: var(--kertas); box-shadow: 5px 5px 0 0 var(--mustard); }
+  .ringkasan-laporan .hasil-bersih p, .ringkasan-laporan .hasil-bersih span { color: var(--mustard); }
+  .ringkasan-laporan .rugi { color: var(--oranye); }
   @media (max-width: 500px) { .ringkasan-laporan { grid-template-columns: 1fr; gap: 12px; } }
 </style>

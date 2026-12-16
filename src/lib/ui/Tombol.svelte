@@ -6,25 +6,27 @@
     children,
     ...sisa
   }: {
-    jenis?: 'utama' | 'kedua' | 'bahaya';
+    jenis?: 'utama' | 'kedua' | 'bahaya' | 'uang';
     type?: 'button' | 'submit';
     disabled?: boolean;
     children: import('svelte').Snippet;
     [k: string]: unknown;
   } = $props();
-
-  const gaya = {
-    utama:  'bg-black text-white hover:bg-stone-800',
-    kedua:  'border border-stone-300 bg-white text-stone-900 hover:bg-stone-100',
-    bahaya: 'bg-red-600 text-white hover:bg-red-700'
-  };
 </script>
 
-<button
-  {type}
-  {disabled}
-  class="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-5 py-3 text-sm font-medium transition disabled:opacity-40 {gaya[jenis]}"
-  {...sisa}
->
+<button {type} {disabled} class="tombol tombol-{jenis}" {...sisa}>
   {@render children()}
 </button>
+
+<style>
+  .tombol-utama { background: var(--tinta); color: var(--kertas); border-color: var(--tinta); box-shadow: 4px 4px 0 0 var(--sage); }
+  .tombol-kedua { background: var(--putih); color: var(--tinta); }
+  .tombol-bahaya { background: var(--oranye); color: var(--tinta); }
+  .tombol-uang { background: var(--sage); color: var(--tinta); }
+  @media (hover: hover) {
+    .tombol-utama:not(:disabled):hover { box-shadow: 6px 6px 0 0 var(--sage); }
+    .tombol-kedua:not(:disabled):hover { background: var(--mustard); }
+  }
+  .tombol-utama:not(:disabled):active { box-shadow: 1px 1px 0 0 var(--sage); }
+  .tombol:disabled { background: var(--nonaktif); color: var(--placeholder); border-color: var(--placeholder); box-shadow: none; }
+</style>

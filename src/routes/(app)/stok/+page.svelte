@@ -106,9 +106,13 @@
 </section>
 
 <style>
-  .ringkasan-stok { display: flex; gap: 12px; margin: 8px 0; }
-  .ringkasan-stok span { display: flex; align-items: center; gap: 12px; flex: 1; background: #fff; border-radius: 10px; padding: 20px; font-size: 12px; color: #666; box-shadow: 0 2px 5px #0000000f; }
-  .ringkasan-stok strong { font-size: 26px; color: #202124; }
-  .ringkasan-stok .peringatan { background: #fff8eb; border-color: #f2e4c8; }
-  @media (max-width: 500px) { .ringkasan-stok span { align-items: start; flex-direction: column; gap: 4px; padding: 16px; } }
+  .ringkasan-stok { display: flex; gap: 14px; margin: 8px 0; }
+  .ringkasan-stok span {
+    display: flex; align-items: center; gap: 12px; flex: 1; padding: 16px;
+    background: var(--putih); border: var(--garis); box-shadow: var(--bayangan);
+    font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--kopi);
+  }
+  .ringkasan-stok strong { font-family: var(--judul); font-size: 28px; font-weight: 800; color: var(--tinta); }
+  .ringkasan-stok .peringatan { background: var(--oranye); color: var(--tinta); }
+  @media (max-width: 500px) { .ringkasan-stok span { align-items: start; flex-direction: column; gap: 4px; padding: 14px; } }
 </style>

@@ -12,12 +12,13 @@
   } = $props();
 </script>
 
-<label class="block">
-  <span class="mb-1 block text-sm font-medium text-stone-600">{label}</span>
-  <input
-    {name} {type} {required} {value}
-    class="w-full rounded-lg border border-stone-300 px-3 py-2.5
-           focus:border-stone-900 focus:outline-none"
-    {...sisa}
-  />
+<label class="kolom">
+  <span>{label}</span>
+  <input {name} {type} {required} {value} {...sisa} />
 </label>
+
+<style>
+  .kolom { display: block; }
+  .kolom > span { display: block; margin-bottom: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta); }
+  .kolom > input { width: 100%; }
+</style>

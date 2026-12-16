@@ -222,45 +222,117 @@
 </section>
 
 <style>
-  .halaman-kasir { padding-bottom: 100px; }
+  .halaman-kasir { padding-bottom: 110px; }
   .judul-kasir { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
   .judul-kasir h1 { margin: 0; }
-  .status-shift { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #f0f0f0; border-radius: 999px; font-size: 12px; min-height: 36px; }
-  .status-shift > span { width: 6px; height: 6px; border-radius: 50%; background: #999; }
-  .status-shift.aktif > span { background: #333; }
+  .status-shift {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px;
+    background: var(--putih); border: var(--garis); box-shadow: var(--bayangan);
+    font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+    transition: transform var(--cepat) var(--ease), box-shadow var(--cepat) var(--ease), background-color var(--cepat) var(--ease);
+  }
+  .status-shift > span { width: 10px; height: 10px; background: var(--oranye); border: 2px solid var(--tinta); }
+  .status-shift.aktif { background: var(--sage); }
+  .status-shift.aktif > span { background: var(--tinta); }
+  @media (hover: hover) { .status-shift:hover { transform: translate(-2px, -2px); box-shadow: var(--bayangan-naik); } }
+  .status-shift:active { transform: translate(3px, 3px); box-shadow: var(--bayangan-tekan); }
+
   .ruang-kasir { margin-top: 14px; }
-  .pencarian-menu { display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #e8e8e8; border-radius: 10px; color: #666; }
-  .pencarian-menu input { width: 100%; border: 0; background: transparent; height: 46px; font-size: 15px; }
+  .pencarian-menu {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    background: var(--putih); border: var(--garis); box-shadow: var(--bayangan); color: var(--tinta);
+    transition: box-shadow var(--cepat) var(--ease);
+  }
+  .pencarian-menu:focus-within { box-shadow: 4px 4px 0 0 var(--sage); }
+  .pencarian-menu input { width: 100%; border: 0; background: transparent; min-height: 48px; padding: 0; font-size: 15px; box-shadow: none; }
   .pencarian-menu kbd { display: none; }
-  .filter-menu { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; overflow-x: auto; scrollbar-width: none; }
-  .filter-menu button { flex-shrink: 0; border: 0; border-radius: 999px; padding: 8px 16px; font-size: 14px; color: #666; background: transparent; min-height: 36px; }
-  .filter-menu button[aria-pressed='true'] { background: #000; color: #fff; }
+
+  .filter-menu { display: flex; align-items: center; gap: 8px; margin: 16px -4px 16px 0; padding: 0 4px 6px 0; overflow-x: auto; scrollbar-width: none; }
+  .filter-menu button {
+    flex-shrink: 0; min-height: 36px; padding: 6px 14px;
+    background: var(--putih); color: var(--tinta); border: var(--garis);
+    font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+    transition: background-color var(--cepat) var(--ease), color var(--cepat) var(--ease), transform var(--cepat) var(--ease);
+  }
+  @media (hover: hover) { .filter-menu button[aria-pressed='false']:hover { background: var(--mustard); } }
+  .filter-menu button:active { transform: translateY(2px); }
+  .filter-menu button[aria-pressed='true'] { background: var(--tinta); color: var(--mustard); }
   .filter-menu > span { display: none; }
-  .daftar-menu { display: grid; grid-template-columns: 1fr; gap: 12px; }
+
+  .daftar-menu { display: grid; grid-template-columns: 1fr; gap: 14px; }
   .daftar-menu > .keadaan-kosong { grid-column: 1 / -1; }
-  .kartu-menu { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: white; padding: 14px; border-radius: 10px; box-shadow: 0 2px 5px #0000000f; }
+  .kartu-menu {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px;
+    background: var(--putih); border: var(--garis); box-shadow: var(--bayangan);
+    transition: transform var(--cepat) var(--ease), box-shadow var(--cepat) var(--ease);
+  }
+  @media (hover: hover) { .kartu-menu:hover { transform: translate(-2px, -2px); box-shadow: var(--bayangan-naik); } }
+  .kartu-menu:has(.pilih-produk:active) { transform: translate(3px, 3px); box-shadow: var(--bayangan-tekan); transition-duration: 90ms; }
   .pilih-produk { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; text-align: left; }
-  .simbol-menu { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; background: #f0f0f0; color: #666; flex-shrink: 0; }
+  .pilih-produk:disabled .simbol-menu { background: var(--nonaktif); color: var(--placeholder); }
+  .simbol-menu {
+    display: grid; place-items: center; width: 56px; height: 56px; flex-shrink: 0;
+    background: var(--sage); border: var(--garis); color: var(--tinta);
+    transition: transform var(--sedang) var(--ease);
+  }
+  .kartu-menu:hover .simbol-menu { transform: rotate(-4deg); }
   .detail-menu { min-width: 0; }
-  .nama-menu { display: block; font-size: 15px; font-weight: 600; line-height: 1.5; margin-bottom: 4px; overflow-wrap: anywhere; }
-  .harga-menu { display: block; font-size: 14px; color: #666; margin-top: 4px; }
-  .jumlah-menu { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  .jumlah-menu button { width: 36px; min-height: 44px; font-size: 24px; background: transparent; }
-  .jumlah-menu button:disabled { opacity: .3; }
-  .jumlah-menu span { font-size: 16px; min-width: 22px; text-align: center; }
-  .dialog-pesanan { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 520px; max-height: 85dvh; overflow-y: auto; border: 0; border-radius: 20px 20px 0 0; background: white; color: #000; padding: 0; }
-  .dialog-pesanan::backdrop { background: rgb(0 0 0 / 45%); backdrop-filter: blur(4px); }
-  .panel-pesanan { padding: 20px; }
-  .kepala-pesanan { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8e8e8; padding-bottom: 16px; margin-bottom: 12px; }
-  .kepala-pesanan h2 { font-size: 17px; font-weight: 600; }
-  .kepala-pesanan button { min-width: 44px; min-height: 44px; font-size: 24px; }
-  .pembayaran { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid #e8e8e8; margin-top: 16px; padding-top: 20px; }
-  .total-kosong { display: flex; justify-content: space-between; padding-top: 20px; font-size: 14px; }
-  .ringkasan-pesanan { position: fixed; z-index: 90; bottom: calc(100px + env(safe-area-inset-bottom)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgb(10 10 10 / 52%); backdrop-filter: blur(44px) saturate(190%) brightness(1.06); border: 1px solid rgb(255 255 255 / 13%); border-radius: 18px; padding: 12px 14px; color: white; box-shadow: 0 8px 32px rgb(0 0 0 / 38%); }
-  .ringkasan-pesanan p { font-size: 12px; opacity: .55; }
-  .ringkasan-pesanan strong { font-size: 20px; }
-  .ringkasan-pesanan > button { padding: 12px 20px; background: rgb(255 255 255 / 92%); color: black; font-size: 15px; font-weight: 600; min-height: 48px; border-radius: 10px; flex-shrink: 0; }
-  @media (min-width: 520px) { .daftar-menu { grid-template-columns: 1fr 1fr; } .dialog-pesanan { inset: 0; margin: auto; width: 90%; border-radius: 20px; } .simbol-menu { width: 48px; height: 48px; } }
-  @media (min-width: 900px) { .ringkasan-pesanan { left: 50%; right: auto; transform: translateX(-50%); width: calc(100% - 80px); max-width: 820px; } }
-  @media (max-width: 359px) { .simbol-menu { width: 40px; height: 48px; } .pilih-produk { gap: 8px; } .ringkasan-pesanan > button { padding: 12px; font-size: 13px; } }
+  .nama-menu { display: block; font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 2px; overflow-wrap: anywhere; }
+  .harga-menu { display: block; font-family: var(--mono); font-size: 13px; font-weight: 700; margin-top: 4px; }
+
+  .jumlah-menu { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+  .jumlah-menu button {
+    display: grid; place-items: center; width: 34px; height: 34px;
+    background: var(--putih); border: var(--garis); font-family: var(--mono); font-size: 18px; font-weight: 700;
+    transition: transform var(--cepat) var(--ease), background-color var(--cepat) var(--ease);
+  }
+  .jumlah-menu button:last-child { background: var(--sage); }
+  .jumlah-menu button:not(:disabled):active { transform: scale(.88); }
+  @media (hover: hover) { .jumlah-menu button:not(:disabled):hover { background: var(--mustard); } }
+  .jumlah-menu button:disabled { background: var(--nonaktif); border-color: var(--placeholder); color: var(--placeholder); }
+  .jumlah-menu span { font-family: var(--judul); font-size: 16px; font-weight: 800; min-width: 26px; text-align: center; }
+
+  .dialog-pesanan {
+    position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 520px; max-height: 85dvh; overflow-y: auto;
+    border: var(--garis); border-bottom: 0; background: var(--kertas); color: var(--tinta); padding: 0;
+  }
+  .panel-pesanan { padding: 10px 20px 24px; }
+  .panel-pesanan::before { content: ''; display: block; width: 48px; height: 6px; margin: 0 auto 14px; background: var(--tinta); }
+  .kepala-pesanan { display: flex; align-items: center; justify-content: space-between; border-bottom: var(--garis); padding-bottom: 14px; margin-bottom: 12px; }
+  .kepala-pesanan h2 { font-family: var(--judul); font-size: 22px; font-weight: 800; text-transform: none; letter-spacing: -.3px; }
+  .kepala-pesanan button {
+    display: grid; place-items: center; width: 44px; height: 44px; font-size: 24px;
+    background: var(--putih); border: var(--garis); box-shadow: var(--bayangan);
+    transition: transform var(--cepat) var(--ease), box-shadow var(--cepat) var(--ease);
+  }
+  .kepala-pesanan button:active { transform: translate(3px, 3px); box-shadow: var(--bayangan-tekan); }
+  .panel-pesanan :global(li button) { background: var(--putih); border: var(--garis); }
+  .pembayaran { display: flex; flex-direction: column; gap: 16px; border-top: var(--garis); margin-top: 16px; padding-top: 20px; }
+  .pembayaran :global(.tombol) { min-height: 54px; }
+  .total-kosong { display: flex; justify-content: space-between; padding-top: 20px; font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+
+  .ringkasan-pesanan {
+    position: fixed; z-index: 90; bottom: calc(var(--navbar-height) + 26px + env(safe-area-inset-bottom)); left: 16px; right: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px;
+    background: var(--tinta); color: var(--kertas); border: var(--garis); box-shadow: 5px 5px 0 0 var(--mustard);
+    animation: panel-naik var(--sedang) var(--ease) backwards;
+  }
+  .ringkasan-pesanan p { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--mustard); }
+  .ringkasan-pesanan strong { font-size: 22px; font-weight: 800; }
+  .ringkasan-pesanan > button {
+    padding: 10px 16px; min-height: 48px; flex-shrink: 0;
+    background: var(--sage); color: var(--tinta); border: var(--garis); box-shadow: 3px 3px 0 0 var(--kertas);
+    font-family: var(--mono); font-size: 13px; font-weight: 700; text-transform: uppercase;
+    transition: transform var(--cepat) var(--ease), box-shadow var(--cepat) var(--ease);
+  }
+  @media (hover: hover) { .ringkasan-pesanan > button:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 0 var(--kertas); } }
+  .ringkasan-pesanan > button:active { transform: translate(3px, 3px); box-shadow: none; }
+
+  @media (min-width: 520px) {
+    .daftar-menu { grid-template-columns: 1fr 1fr; }
+    .dialog-pesanan { inset: 0; margin: auto; width: 90%; border-bottom: var(--garis); box-shadow: 7px 7px 0 0 var(--tinta); }
+    .simbol-menu { width: 48px; height: 48px; }
+  }
+  @media (min-width: 900px) { .ringkasan-pesanan { left: 50%; right: auto; translate: -50% 0; width: calc(100% - 80px); max-width: 820px; } }
+  @media (max-width: 359px) { .simbol-menu { width: 40px; height: 48px; } .pilih-produk { gap: 8px; } .ringkasan-pesanan > button { padding: 12px; font-size: 12px; } }
 </style>
