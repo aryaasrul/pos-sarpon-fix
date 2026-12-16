@@ -18,12 +18,18 @@
 <section class="mx-auto flex max-w-lg flex-col gap-4 p-4">
   <div class="entri-katalog">
     <div><p class="label-kecil">Katalog toko</p><h1 class="text-xl font-bold text-stone-900">Buku</h1><p class="keterangan-halaman">Stok dan harga buku yang dijual di kasir.</p></div>
-    {#if data.owner}<a href="/katalog/buku/form" class="tombol-tautan">+ Tambah buku</a>{/if}
+    {#if data.owner}
+      <div class="flex flex-col items-end gap-2">
+        <a href="/katalog/buku/form" class="tombol-tautan">+ Tambah buku</a>
+        <a href="/katalog/buku/stok-awal" class="tombol-tautan">Stok awal</a>
+      </div>
+    {/if}
   </div>
 
   <TabKatalog aktif="buku" />
 
   {#if data.tersimpan}<Pesan jenis="sukses">Tersimpan.</Pesan>{/if}
+  {#if data.stokAwal}<Pesan jenis="sukses">Stok awal {data.stokAwal} buku tersimpan.</Pesan>{/if}
   {#if form?.pesan}<Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>{/if}
 
   <input type="search" bind:value={cari} placeholder="Cari judul, penulis, atau ISBN…" aria-label="Cari buku"

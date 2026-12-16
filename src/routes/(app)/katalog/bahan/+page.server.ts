@@ -1,6 +1,8 @@
 import { fail } from '@sveltejs/kit';
 import { daftarLotBean, bahanDenganHarga, catatPembelianBean } from '$lib/services/bahan';
 import { daftarWadah } from '$lib/services/kasir';
+import { catatStokAwalBean } from '$lib/services/stok-awal';
+import { bacaFormStokAwalBean } from '$lib/domain/stok-awal';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -40,5 +42,21 @@ export const actions: Actions = {
       return fail(400, { pesan: (e as Error).message });
     }
     return { pesan: 'Lot tercatat — stok dan kas sudah diperbarui', berhasil: true };
+  },
+
+  /** Lot yang sudah ada di rak saat peralihan: stok + harga, tanpa gerakan kas. */
+  stokAwalBean: async ({ request, locals }) => {
+    const { peran } = await locals.sesiAman();
+    if (peran !== 'owner') return fail(403, { pesan: 'Hanya owner yang boleh mencatat stok awal' });
+
+    const hasil = bacaFormStokAwalBean(await request.formData());
+    if (!hasil.ok) return fail(400, { pesan: hasil.pesan });
+
+    try {
+      await catatStokAwalBean(locals.supabase, hasil.nilai);
+    } catch (e) {
+      return fail(400, { pesan: (e as Error).message });
+    }
+    return { berhasil: true, pesan: 'Stok awal lot tersimpan — stok bertambah, kas tidak berubah' };
   }
 };

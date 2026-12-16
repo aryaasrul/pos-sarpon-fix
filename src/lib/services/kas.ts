@@ -92,3 +92,17 @@ export async function ringkasEkuitas(
   }
   return { modal, prive, selisih: modal - prive };
 }
+
+/** Wadah baru + saldo awal (kategori saldo_awal) dalam satu RPC. */
+export async function buatWadahKas(
+  db: Db, isi: { nama: string; jenis: SaldoWadah['jenis']; saldoAwal: number }
+): Promise<number> {
+  const { data, error } = await db.rpc('buat_wadah_kas', {
+    p_nama: isi.nama, p_jenis: isi.jenis, p_saldo_awal: isi.saldoAwal
+  });
+  if (error) {
+    if (error.code === '23505') throw new Error('Nama wadah sudah dipakai');
+    throw new Error(error.message);
+  }
+  return data as number;
+}

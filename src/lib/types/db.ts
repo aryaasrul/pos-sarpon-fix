@@ -877,6 +877,10 @@ export type Database = {
         }
         Returns: Json
       }
+      buat_wadah_kas: {
+        Args: { p_jenis: string; p_nama: string; p_saldo_awal: number }
+        Returns: number
+      }
       catat_kas: {
         Args: {
           p_catatan?: string
@@ -922,6 +926,19 @@ export type Database = {
         }
         Returns: number
       }
+      catat_stok_awal_bean: {
+        Args: {
+          p_gram: number
+          p_harga_per_gram: number
+          p_kelompok: string
+          p_nama: string
+          p_proses: string
+          p_roaster: string
+          p_tgl_roast: string
+        }
+        Returns: number
+      }
+      catat_stok_awal_buku: { Args: { p_baris: Json }; Returns: number }
       harga_bahan: {
         Args: { p_bahan_id: number; p_tanggal?: string }
         Returns: number

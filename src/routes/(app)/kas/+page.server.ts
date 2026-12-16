@@ -1,7 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import {
-  saldoKas, daftarKategori, gerakanKas, catatKas, transferKas, ringkasEkuitas
+  saldoKas, daftarKategori, gerakanKas, catatKas, transferKas, ringkasEkuitas, buatWadahKas
 } from '$lib/services/kas';
+import { bacaFormWadah } from '$lib/domain/stok-awal';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -55,5 +56,21 @@ export const actions: Actions = {
       return fail(400, { pesan: (e as Error).message });
     }
     return { berhasil: true, pesan: 'Uang dipindahkan' };
+  },
+
+  /** Wadah baru beserta saldo awalnya (kategori saldo_awal, bukan pendapatan). */
+  wadah: async ({ request, locals }) => {
+    const { peran } = await locals.sesiAman();
+    if (peran !== 'owner') return fail(403, { pesan: 'Hanya owner yang boleh membuat wadah kas' });
+
+    const hasil = bacaFormWadah(await request.formData());
+    if (!hasil.ok) return fail(400, { pesan: hasil.pesan });
+
+    try {
+      await buatWadahKas(locals.supabase, hasil.nilai);
+    } catch (e) {
+      return fail(400, { pesan: (e as Error).message });
+    }
+    return { berhasil: true, pesan: 'Wadah tersimpan' };
   }
 };
