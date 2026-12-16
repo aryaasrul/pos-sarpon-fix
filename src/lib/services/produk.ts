@@ -6,9 +6,12 @@ export type Produk = {
   margin: number; pembulatan: number; biaya_lain: number;
 };
 
+// Buku juga tersimpan di tabel produk (kategori 'buku', lihat v_buku), tetapi
+// dikelola di tab Buku; tab Produk hanya untuk menu kopi & minuman.
 export async function daftarProduk(db: Db): Promise<Produk[]> {
   const { data, error } = await db.from('produk')
     .select('id, nama, kategori, aktif, harga_mode, harga_tetap, margin, pembulatan, biaya_lain')
+    .neq('kategori', 'buku')
     .order('kategori').order('nama');
   if (error) throw new Error(`Gagal memuat produk: ${error.message}`);
   return data as Produk[];
