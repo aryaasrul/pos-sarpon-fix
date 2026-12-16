@@ -240,3 +240,5 @@ dialog[open]::backdrop { background: rgb(17 17 17 / 55%); animation: pudar var(-
 /* Nominal di ujung kanan baris (Rp …, stok) jangan terpotong; nama di kiri yang membungkus. */
 .konten-aplikasi .justify-between { gap: 12px; }
 .konten-aplikasi .justify-between > span:last-child { flex-shrink: 0; white-space: nowrap; }
+/* stone-400 dipetakan ke --placeholder (#9a9284, ±3:1) — terlalu pucat untuk teks; pakai kopi (AA). */
+.konten-aplikasi .text-stone-400 { color: var(--kopi); }

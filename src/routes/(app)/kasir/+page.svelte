@@ -318,7 +318,8 @@
     animation: panel-naik var(--sedang) var(--ease) backwards;
   }
   .ringkasan-pesanan p { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--mustard); }
-  .ringkasan-pesanan strong { font-size: 22px; font-weight: 800; }
+  .ringkasan-pesanan > div { min-width: 0; }
+  .ringkasan-pesanan strong { display: block; font-size: clamp(16px, 6vw, 22px); font-weight: 800; overflow-wrap: anywhere; }
   .ringkasan-pesanan > button {
     padding: 10px 16px; min-height: 48px; flex-shrink: 0;
     background: var(--sage); color: var(--tinta); border: var(--garis); box-shadow: 3px 3px 0 0 var(--kertas);
