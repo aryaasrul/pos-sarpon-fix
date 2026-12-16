@@ -117,7 +117,7 @@ label > span:first-child, dt, .label-kecil, summary { font-family: var(--mono); 
 .konten-aplikasi .border-t, .konten-aplikasi .border-b { border-color: var(--tinta); border-top-width: 3px; }
 .konten-aplikasi .divide-y > * + * { border-color: var(--nonaktif); border-top-width: 2px; }
 .konten-aplikasi form.flex.gap-2 { flex-wrap: wrap; }
-.konten-aplikasi form.flex.gap-2 input { width: 0; flex-basis: 140px; }
+.konten-aplikasi form.flex.gap-2:not(.flex-col) input { width: 0; flex-basis: 140px; }
 .konten-aplikasi div.flex.gap-2 { flex-wrap: wrap; }
 .konten-aplikasi .text-2xl { font-weight: 800; letter-spacing: -.5px; }
 .konten-aplikasi .bg-black { background: var(--tinta); }
