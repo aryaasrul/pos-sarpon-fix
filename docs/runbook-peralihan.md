@@ -19,11 +19,14 @@ Project Supabase produksi: `sarpon-pos` (`rnohilsczuqdcsquhpmp`).
   - [ ] hitung stok setiap judul buku,
   - [ ] hitung uang di laci,
   - [ ] cek saldo rekening / QRIS.
-- [ ] 4. Input master di aplikasi baru:
-  - [ ] lot bean (**Katalog → Bahan**) lalu stok awalnya lewat opname (**Stok**),
-  - [ ] bahan non-bean beserta harganya,
-  - [ ] buku (**Katalog → Buku**) lalu stok awalnya lewat opname,
-  - [ ] wadah kas (laci, rekening, QRIS) beserta saldo awal (**Kas**).
+- [ ] 4. Input master di aplikasi baru (semuanya tidak mengubah kas kecuali saldo awal wadah):
+  - [ ] wadah kas (laci, rekening, QRIS) beserta saldo awal hasil hitung langkah 3:
+        **Kas → + Tambah wadah kas**,
+  - [ ] setiap lot bean dengan berat timbangan dan harga per gram:
+        **Katalog → Bahan → + Stok awal lot bean**,
+  - [ ] bahan non-bean beserta harganya (sudah diisi 16 Des 2026; cek ulang harganya),
+  - [ ] stok semua buku sekaligus: **Katalog → Buku → Stok awal**, isi jumlah hasil hitung,
+        lalu **Simpan stok awal**. Koreksi sesudahnya lewat opname (**Stok**).
 - [ ] 5. Kunci data lama. **Sejak langkah ini aplikasi lama tidak bisa mencatat apa pun.**
   - [ ] Buka SQL Editor project `sarpon-pos`, tempel seluruh isi
         `supabase/migrations/20261216093000_arsipkan_tabel_lama.sql`, jalankan.
