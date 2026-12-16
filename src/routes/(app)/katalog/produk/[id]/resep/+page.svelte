@@ -126,4 +126,12 @@
   .baris-resep { display: grid; grid-template-columns: minmax(0, 1fr) 180px auto; gap: 16px; align-items: end; }
   .bahan-resep { min-width: 0; align-self: center; }
   @media (max-width: 640px) { .baris-resep { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; } .bahan-resep { grid-column: 1 / -1; } .takaran-resep { min-width: 0; } }
+  .hapus-resep {
+    min-height: 48px; padding: 0 14px; background: var(--oranye) !important; color: var(--tinta) !important;
+    border: var(--garis) !important; box-shadow: var(--bayangan);
+    font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase;
+    transition: transform var(--cepat) var(--ease), box-shadow var(--cepat) var(--ease);
+  }
+  @media (hover: hover) { .hapus-resep:hover { transform: translate(-2px, -2px); box-shadow: var(--bayangan-naik); } }
+  .hapus-resep:active { transform: translate(3px, 3px); box-shadow: var(--bayangan-tekan); transition-duration: 90ms; }
 </style>

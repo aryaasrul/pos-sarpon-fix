@@ -99,7 +99,7 @@ label > span:first-child, dt, .label-kecil, summary { font-family: var(--mono); 
 .aplikasi { min-height: 100dvh; max-width: 900px; margin: auto; }
 .konten-aplikasi { padding: 18px var(--page-padding) calc(var(--navbar-height) + 56px); }
 .konten-aplikasi > section { padding: 0; max-width: none; margin: 0; }
-.konten-aplikasi h1 { font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1.05; text-transform: uppercase; margin-bottom: 8px; }
+.konten-aplikasi h1 { font-size: clamp(26px, 8.5vw, 34px); overflow-wrap: anywhere; font-weight: 800; letter-spacing: -1px; line-height: 1.05; text-transform: uppercase; margin-bottom: 8px; }
 .konten-aplikasi h2 { font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; display: flex; align-items: center; gap: 12px; }
 .konten-aplikasi section > h2::after { content: ''; flex: 1; height: 3px; background: var(--tinta); }
 .konten-aplikasi .keterangan-halaman, .entri-katalog .keterangan-halaman { display: none; }
@@ -236,3 +236,4 @@ dialog[open]::backdrop { background: rgb(17 17 17 / 55%); animation: pudar var(-
 }
 @media (hover: hover) { .konten-aplikasi button.bg-stone-900:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 0 var(--sage); } }
 .konten-aplikasi button.bg-stone-900:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 0 var(--sage); }
+.konten-aplikasi legend { padding-right: 10px; font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
