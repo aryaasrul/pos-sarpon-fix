@@ -6,7 +6,7 @@
   import { rupiah, tanggalSingkat } from '$lib/domain/format';
 
   let { data, form } = $props();
-  let tab = $state<'catat' | 'transfer' | null>(null);
+  let tab = $state<'catat' | 'transfer' | 'wadah' | null>(null);
 
   const totalSaldo = $derived(data.saldo.reduce((n, w) => n + w.saldo, 0));
 
@@ -39,9 +39,46 @@
           <span class="text-stone-600">{w.nama}</span>
           <span class="font-medium">{rupiah(w.saldo)}</span>
         </li>
+      {:else}
+        <li class="text-sm text-stone-500">Belum ada wadah kas. Tambahkan laci, rekening, atau e-wallet dulu.</li>
       {/each}
     </ul>
+    <div class="mt-3 flex justify-end">
+      <Tombol jenis="kedua" onclick={() => (tab = tab === 'wadah' ? null : 'wadah')} aria-expanded={tab === 'wadah'} aria-controls="form-wadah">
+        {tab === 'wadah' ? 'Batal tambah wadah' : '+ Tambah wadah kas'}
+      </Tombol>
+    </div>
   </div>
+
+  {#if tab === 'wadah'}
+    <form id="form-wadah" method="POST" action="?/wadah" class="flex flex-col gap-3 rounded-xl bg-white p-4
+                                                shadow-sm" use:enhance>
+      <h2 class="font-semibold">Wadah kas baru</h2>
+      <label class="block">
+        <span class="mb-1 block text-sm font-medium text-stone-600">Nama</span>
+        <input name="nama" required maxlength="100" placeholder="Laci kasir / BCA / GoPay"
+               class="w-full rounded-lg border border-stone-300 px-3 py-2.5" />
+      </label>
+      <label class="block">
+        <span class="mb-1 block text-sm font-medium text-stone-600">Jenis</span>
+        <select name="jenis" class="w-full rounded-lg border border-stone-300 px-3 py-2.5">
+          <option value="tunai">Tunai</option>
+          <option value="bank">Bank</option>
+          <option value="ewallet">E-wallet</option>
+        </select>
+      </label>
+      <label class="block">
+        <span class="mb-1 block text-sm font-medium text-stone-600">Saldo awal (Rp)</span>
+        <input name="saldo_awal" type="number" min="0" step="1" inputmode="numeric" placeholder="0"
+               class="w-full rounded-lg border border-stone-300 px-3 py-2.5" />
+      </label>
+      <p class="text-xs text-stone-500">
+        Isi uang yang ada di wadah ini sekarang. Saldo awal dicatat sebagai modal, bukan pendapatan.
+        Kosongkan bila wadah masih kosong.
+      </p>
+      <div class="aksi-form"><Tombol jenis="kedua" onclick={() => (tab = null)}>Batal</Tombol><Tombol type="submit">Simpan wadah</Tombol></div>
+    </form>
+  {/if}
 
   <details class="rounded-xl bg-white p-4 shadow-sm">
     <summary class="cursor-pointer text-sm font-semibold text-stone-700">Modal & pengambilan pribadi</summary>
