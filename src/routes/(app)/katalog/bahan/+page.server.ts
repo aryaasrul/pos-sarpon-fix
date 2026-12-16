@@ -6,13 +6,12 @@ import { bacaFormStokAwalBean } from '$lib/domain/stok-awal';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-  const [lot, nonBean, wadah, sesi] = await Promise.all([
+  const [lot, nonBean, wadah] = await Promise.all([
     daftarLotBean(locals.supabase),
     bahanDenganHarga(locals.supabase, 'non_bean'),
-    daftarWadah(locals.supabase),
-    locals.sesiAman()
+    daftarWadah(locals.supabase)
   ]);
-  return { lot, nonBean, wadah, owner: sesi.peran === 'owner' };
+  return { lot, nonBean, wadah };
 };
 
 export const actions: Actions = {

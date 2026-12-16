@@ -22,20 +22,45 @@ export async function catatStokAwalBuku(db: Db, baris: BarisStokAwalBuku[]): Pro
   return data as number;
 }
 
+// PostgREST memotong setiap respons di max_rows (1000, supabase/config.toml), jadi
+// daftar yang bisa lebih panjang diambil per halaman sampai halaman terakhir tidak penuh.
+const HALAMAN = 1000;
+// .in() masuk ke URL; potongan id kecil menjaga panjang URL tetap aman.
+const POTONGAN_ID = 200;
+
+async function ambilSemua<T>(
+  ambil: (dari: number, sampai: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<T[]> {
+  const semua: T[] = [];
+  for (let dari = 0; ; dari += HALAMAN) {
+    const { data, error } = await ambil(dari, dari + HALAMAN - 1);
+    if (error) throw new Error(error.message);
+    semua.push(...(data ?? []));
+    if ((data ?? []).length < HALAMAN) return semua;
+  }
+}
+
 /** Buku aktif + tanda apakah sudah punya gerakan stok (stok awal hanya untuk yang belum). */
 export async function daftarBukuStokAwal(db: Db): Promise<BukuStokAwal[]> {
-  const { data: buku, error } = await db.from('v_buku')
+  const buku = await ambilSemua((dari, sampai) => db.from('v_buku')
     .select('bahan_id, judul, penulis, stok')
     .eq('aktif', true)
-    .order('judul');
-  if (error) throw new Error(`Gagal memuat buku: ${error.message}`);
+    .order('judul').order('bahan_id')
+    .range(dari, sampai)
+  ).catch((e: Error) => { throw new Error(`Gagal memuat buku: ${e.message}`); });
 
   const ids = buku.map((b) => b.bahan_id as number);
-  const { data: gerakan, error: galat } = ids.length === 0
-    ? { data: [], error: null }
-    : await db.from('stok_gerakan').select('bahan_id').in('bahan_id', ids);
-  if (galat) throw new Error(`Gagal memuat riwayat stok: ${galat.message}`);
-  const beriwayat = new Set((gerakan ?? []).map((g) => g.bahan_id));
+  const beriwayat = new Set<number>();
+  for (let i = 0; i < ids.length; i += POTONGAN_ID) {
+    const potongan = ids.slice(i, i + POTONGAN_ID);
+    const gerakan = await ambilSemua((dari, sampai) => db.from('stok_gerakan')
+      .select('bahan_id')
+      .in('bahan_id', potongan)
+      .order('id')
+      .range(dari, sampai)
+    ).catch((e: Error) => { throw new Error(`Gagal memuat riwayat stok: ${e.message}`); });
+    for (const g of gerakan) beriwayat.add(g.bahan_id);
+  }
 
   return buku.map((b) => ({
     bahan_id: b.bahan_id as number, judul: b.judul as string, penulis: b.penulis,

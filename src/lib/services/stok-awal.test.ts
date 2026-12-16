@@ -44,7 +44,7 @@ describe('daftarBukuStokAwal', () => {
   it('menandai buku yang sudah punya gerakan stok', async () => {
     const pilih = (data: unknown) => {
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'order', 'in']) q[m] = vi.fn(() => q);
+      for (const m of ['select', 'eq', 'order', 'in', 'range']) q[m] = vi.fn(() => q);
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok);
       return q;
     };
@@ -58,6 +58,33 @@ describe('daftarBukuStokAwal', () => {
       { bahan_id: 7, judul: 'A', penulis: 'P', stok: 0, adaRiwayat: false },
       { bahan_id: 8, judul: 'B', penulis: null, stok: 3, adaRiwayat: true }
     ]);
+  });
+});
+
+describe('daftarBukuStokAwal melewati batas 1000 baris PostgREST', () => {
+  // Meniru max_rows = 1000: tiap permintaan hanya mendapat potongan .range(dari, sampai).
+  const berhalaman = (semua: unknown[]) => {
+    const q: Record<string, unknown> = {};
+    let dari = 0, sampai = semua.length - 1;
+    for (const m of ['select', 'eq', 'order', 'in']) q[m] = vi.fn(() => q);
+    q.range = vi.fn((a: number, b: number) => { dari = a; sampai = b; return q; });
+    q.then = (ok: (v: unknown) => unknown) =>
+      Promise.resolve({ data: semua.slice(dari, Math.min(sampai, dari + 999) + 1), error: null }).then(ok);
+    return q;
+  };
+
+  it('buku yang riwayatnya muncul setelah baris ke-1000 tetap terkunci', async () => {
+    const buku = [{ bahan_id: 7, judul: 'A', penulis: null, stok: 0 }, { bahan_id: 8, judul: 'B', penulis: null, stok: 5 }];
+    const gerakan = [...Array.from({ length: 1000 }, () => ({ bahan_id: 7 })), { bahan_id: 8 }];
+    const db = { from: vi.fn((t: string) => berhalaman(t === 'v_buku' ? buku : gerakan)) };
+    const hasil = await daftarBukuStokAwal(db as never);
+    expect(hasil.find((b) => b.bahan_id === 8)?.adaRiwayat).toBe(true);
+  });
+
+  it('memuat lebih dari 1000 buku', async () => {
+    const buku = Array.from({ length: 1001 }, (_, i) => ({ bahan_id: i + 1, judul: `J${i}`, penulis: null, stok: 0 }));
+    const db = { from: vi.fn((t: string) => berhalaman(t === 'v_buku' ? buku : [])) };
+    expect(await daftarBukuStokAwal(db as never)).toHaveLength(1001);
   });
 });
 
