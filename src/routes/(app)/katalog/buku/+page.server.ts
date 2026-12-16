@@ -8,7 +8,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const owner = peran === 'owner';
   // Harga beli hanya untuk owner: kasir tidak boleh menerimanya di data halaman.
   const buku = owner ? semua : semua.filter((b) => b.aktif).map((b) => ({ ...b, harga_beli: null }));
-  return { buku, owner, tersimpan: url.searchParams.has('tersimpan') };
+  const stokAwal = Number(url.searchParams.get('stok_awal'));
+  return {
+    buku, owner, tersimpan: url.searchParams.has('tersimpan'),
+    stokAwal: Number.isSafeInteger(stokAwal) && stokAwal > 0 ? stokAwal : null
+  };
 };
 
 export const actions: Actions = {
