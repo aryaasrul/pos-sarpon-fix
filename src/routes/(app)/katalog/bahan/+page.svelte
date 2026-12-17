@@ -5,7 +5,6 @@
   import Pesan from '$lib/ui/Pesan.svelte';
   import TabKatalog from '$lib/ui/TabKatalog.svelte';
   import PilihVarian from '$lib/ui/PilihVarian.svelte';
-  import { LABEL_JENIS, type JenisVarian } from '$lib/domain/varian-bean';
   import { rupiah, gram, hargaSatuan } from '$lib/domain/format';
 
   let { data, form } = $props();
@@ -109,7 +108,7 @@
           </span>
         </div>
         <p class="text-xs text-stone-500">
-          {l.varian_nama ?? 'tanpa varian'}{l.varian_jenis ? ` (${LABEL_JENIS[l.varian_jenis as JenisVarian]})` : ''} ·
+          Varian {l.varian_nama ?? '—'} ·
           {l.roaster ?? '—'} · {l.proses ?? '—'} ·
           {l.harga_satuan ? `${rupiah(l.harga_satuan * 1000)}/kg` : 'harga belum diisi'}
         </p>

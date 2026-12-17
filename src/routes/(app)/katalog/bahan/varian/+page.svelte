@@ -3,7 +3,6 @@
   import Tombol from '$lib/ui/Tombol.svelte';
   import Kolom from '$lib/ui/Kolom.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
-  import { JENIS_VARIAN, LABEL_JENIS } from '$lib/domain/varian-bean';
 
   let { data, form } = $props();
 </script>
@@ -26,13 +25,9 @@
 
   <form id="form-varian-baru" method="POST" class="formulir-katalog flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm" use:enhance>
     <h2 class="font-semibold">Tambah varian</h2>
-    <Kolom label="Nama varian" name="nama" required placeholder="Bajawa" />
-    <label class="block">
-      <span class="mb-1 block text-sm font-medium text-stone-600">Jenis</span>
-      <select name="jenis" required class="w-full rounded-lg border border-stone-300 px-3 py-2.5">
-        {#each JENIS_VARIAN as j (j)}<option value={j}>{LABEL_JENIS[j]}</option>{/each}
-      </select>
-    </label>
+    <Kolom label="Nama varian" name="nama" required placeholder="Reguler / Seasonal / Filter" />
+    <p class="text-xs text-stone-500">Varian adalah jenis bean yang dipakai menu. Lot (bean yang dibeli) dimasukkan ke salah satu varian.</p>
+    <input type="hidden" name="jenis" value="lainnya" />
     <input type="hidden" name="aktif" value="on" />
     <div class="aksi-form"><Tombol type="submit">Simpan varian</Tombol></div>
   </form>
@@ -48,12 +43,7 @@
           <input type="hidden" name="id" value={v.id} />
           <Kolom label="Nama" name="nama" required value={v.nama} />
           <div class="flex items-end gap-3">
-            <label class="block flex-1">
-              <span class="mb-1 block text-sm font-medium text-stone-600">Jenis</span>
-              <select name="jenis" class="w-full rounded-lg border border-stone-300 px-3 py-2.5">
-                {#each JENIS_VARIAN as j (j)}<option value={j} selected={j === v.jenis}>{LABEL_JENIS[j]}</option>{/each}
-              </select>
-            </label>
+            <input type="hidden" name="jenis" value={v.jenis} />
             <label class="flex items-center gap-2 pb-3 text-sm text-stone-700">
               <input type="checkbox" name="aktif" checked={v.aktif} /> Aktif
             </label>

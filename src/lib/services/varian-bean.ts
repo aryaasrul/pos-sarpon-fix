@@ -9,7 +9,7 @@ export type LotDetail = {
 };
 
 export async function daftarVarian(db: Db, opsi: { aktifSaja?: boolean } = {}): Promise<Varian[]> {
-  let q = db.from('bean_varian').select('id, nama, jenis, aktif').order('jenis').order('nama');
+  let q = db.from('bean_varian').select('id, nama, jenis, aktif').order('nama');
   if (opsi.aktifSaja) q = q.eq('aktif', true);
   const { data, error } = await q;
   if (error) throw new Error(`Gagal memuat varian: ${error.message}`);

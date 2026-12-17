@@ -6,7 +6,6 @@
   import type { BarisResep } from '$lib/services/resep';
   import { rupiah, hargaSatuan } from '$lib/domain/format';
   import { untrack } from 'svelte';
-  import { JENIS_VARIAN, LABEL_JENIS } from '$lib/domain/varian-bean';
 
   let { data, form } = $props();
   let baris = $state<BarisResep[]>(untrack(() => data.resep?.baris.map((b) => ({ ...b })) ?? []));
@@ -70,12 +69,8 @@
       <p class="mt-3 text-sm text-stone-500">Belum ada varian. <a href="/katalog/bahan/varian" class="underline">Tambah varian bean →</a></p>
     {:else}
       <form method="POST" action="?/bean" class="mt-3 flex flex-col gap-3" use:enhance={() => async ({ update }) => update({ reset: false })}>
-        {#each JENIS_VARIAN as jenis (jenis)}
-          {@const isi = data.varian.filter((v) => v.jenis === jenis)}
-          {#if isi.length}
-            <fieldset class="flex flex-col gap-2">
-              <legend class="label-kecil">{LABEL_JENIS[jenis]}</legend>
-              {#each isi as v (v.id)}
+            <div class="flex flex-col gap-2">
+              {#each data.varian as v (v.id)}
                 <label class="flex items-center justify-between gap-3 text-sm">
                   <span class="text-stone-900">{v.nama}{#if !v.aktif}<span class="text-xs text-stone-500"> · nonaktif</span>{/if}</span>
                   <span class="flex items-center gap-2">
@@ -86,9 +81,7 @@
                   </span>
                 </label>
               {/each}
-            </fieldset>
-          {/if}
-        {/each}
+            </div>
         <p class="text-xs text-stone-500"><a href="/katalog/bahan/varian" class="underline">Kelola varian</a></p>
         <Tombol type="submit">Simpan daftar bean</Tombol>
       </form>

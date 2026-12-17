@@ -99,3 +99,13 @@ describe('daftarLotBean setelah harga lot diubah', () => {
     expect(kueri.bahan_harga.order).toHaveBeenCalledWith('berlaku_dari', { ascending: false });
   });
 });
+
+describe('daftarVarian tanpa pengelompokan jenis', () => {
+  it('mengurutkan varian hanya menurut nama', async () => {
+    const { daftarVarian } = await import('./varian-bean');
+    const t = tabel({ data: [] });
+    await daftarVarian({ from: vi.fn(() => t) } as never);
+    expect(t.order).toHaveBeenCalledTimes(1);
+    expect(t.order).toHaveBeenCalledWith('nama');
+  });
+});
