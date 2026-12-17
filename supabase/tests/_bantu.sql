@@ -53,7 +53,7 @@ revoke execute on function tes_buat_pengguna(uuid, text, text) from anon, authen
 revoke execute on function tes_jadi(uuid)                      from anon, authenticated;
 revoke execute on function tes_jadi_anon()                     from anon, authenticated;
 
--- Sejak 20261217100000_varian_bean_skema setiap lot bean wajib punya varian.
+-- Sejak 20261217023609_varian_bean_skema setiap lot bean wajib punya varian.
 -- Fixture yang menyisipkan lot bean langsung memakai varian tes bersama ini.
 create or replace function tes_varian() returns bigint
 language plpgsql as $$
@@ -68,7 +68,7 @@ end;
 $$;
 revoke execute on function tes_varian() from public, anon, authenticated;
 
--- Sejak 20261217100100_varian_bean_harga takaran bean diambil dari menu_bean.
+-- Sejak 20261217023719_varian_bean_harga takaran bean diambil dari menu_bean.
 -- Fixture lama mendaftarkan Varian Tes ke setiap produk berslot bean dengan
 -- takaran = jumlah slot resepnya, sehingga angka HPP/stok lama tetap berlaku.
 create or replace function tes_daftarkan_bean() returns void

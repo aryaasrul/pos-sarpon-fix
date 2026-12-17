@@ -247,7 +247,7 @@ begin
           using errcode = 'P0016';
       end if;
 
-      -- VARIAN BEAN (20261217100100): menu hanya boleh dibuat dengan varian
+      -- VARIAN BEAN (20261217023719): menu hanya boleh dibuat dengan varian
       -- yang terdaftar di daftar bean-nya (menu_bean), sama dengan papan menu.
       -- Takaran yang ditemukan di sini dipakai lagi untuk potongan stok.
       v_takaran := public.takaran_bean(v_produk.id, v_bean);
