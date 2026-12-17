@@ -10,8 +10,8 @@ select tes_buat_pengguna('72222222-2222-2222-2222-222222222222', 'kasir', 'kasir
 insert into public.shift (dibuka_oleh) values ('71111111-1111-1111-1111-111111111111');
 insert into public.kas_wadah (id, nama, jenis) overriding system value values (703, 'Laci', 'tunai');
 insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah) values (703, 'saldo_awal', 1000000);
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (940, 'Bean Bukan Buku', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (940, 'Bean Bukan Buku', 'bean', 'gram', true, tes_varian());
 
 select tes_jadi('71111111-1111-1111-1111-111111111111');
 do $$ begin perform public.simpan_buku('Buku Uji', null, null, 40000, 70000); end $$;

@@ -13,11 +13,11 @@ select tes_buat_pengguna('33333333-3333-3333-3333-333333333333', 'owner', 'owner
 insert into public.kas_wadah (id, nama, jenis) overriding system value
   values (602, 'Laci', 'tunai');
 
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value values
-  (930, 'Gayo Lot Juni',     'bean',     'gram', true),
-  (931, 'Cup + lid',         'non_bean', 'pcs',  false),
-  (932, 'Sirup Gula',        'non_bean', 'ml',   true),
-  (933, 'Bean Tanpa Harga',  'bean',     'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value values
+  (930, 'Gayo Lot Juni',     'bean',     'gram', true, tes_varian()),
+  (931, 'Cup + lid',         'non_bean', 'pcs',  false, null),
+  (932, 'Sirup Gula',        'non_bean', 'ml',   true, null),
+  (933, 'Bean Tanpa Harga',  'bean',     'gram', true, tes_varian());
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
   (930,  145.0000, current_date - 30),
   (931, 1200.0000, current_date - 30),
@@ -37,6 +37,7 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
 insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (720, 'bean',  null, 15),
   (720, 'tetap', 931,  1);
+select tes_daftarkan_bean();
 
 -- Kopi Susu: 10 g bean + 5 ml sirup (dua-duanya dilacak).
 --      HPP = 10 × 145 + 5 × 20 = 1550. harga = ceil(1550 × 1,3 / 1000) × 1000 = 3000.
@@ -47,6 +48,7 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
 insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (721, 'bean',  null, 10),
   (721, 'tetap', 932,  5);
+select tes_daftarkan_bean();
 
 -- Buku: harga_mode 'tetap', resepnya satu baris 'tetap' ke barang terlacak,
 -- dan sama sekali tidak punya slot bean.
@@ -110,11 +112,11 @@ insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
 --                      tidak pernah muncul di v_harga_produk;
 --   942 'Lot Pensiun': bean sah dan BERSTOK, satu-satunya cacatnya aktif=false.
 -- Klausa keempat, `not found`, diuji dengan id 999999 yang memang tidak ada.
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok, aktif)
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, aktif, varian_id)
   overriding system value values
-  (940, 'Air',         'non_bean', 'ml',   true,  true),
-  (941, 'Lot Habis',   'bean',     'gram', true,  true),
-  (942, 'Lot Pensiun', 'bean',     'gram', true,  false);
+  (940, 'Air',         'non_bean', 'ml',   true,  true, null),
+  (941, 'Lot Habis',   'bean',     'gram', true,  true, tes_varian()),
+  (942, 'Lot Pensiun', 'bean',     'gram', true,  false, tes_varian());
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
   (940,   1.0000, current_date - 30),
   (941, 150.0000, current_date - 30),

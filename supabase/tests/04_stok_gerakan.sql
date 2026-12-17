@@ -6,8 +6,8 @@ select plan(10);
 select has_table('public', 'stok_gerakan', 'tabel stok_gerakan ada');
 select has_view('public', 'v_stok_bahan', 'view v_stok_bahan ada');
 
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (910, 'Gayo Lot Juni', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (910, 'Gayo Lot Juni', 'bean', 'gram', true, tes_varian());
 
 -- arah harus sesuai jenis
 select throws_ok(

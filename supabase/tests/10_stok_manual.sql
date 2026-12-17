@@ -29,8 +29,8 @@ select tes_buat_pengguna('66666666-6666-6666-6666-666666666666', 'kasir', 'kasir
 -- Fixture 1: bahan 940, saldo awal 1000 gram lewat 'beli', lalu waste 36
 -- (jual sistem harus 964), lalu opname fisik 940 -> selisih -24.
 -- ---------------------------------------------------------------------------
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (940, 'Gayo Lot Juni', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (940, 'Gayo Lot Juni', 'bean', 'gram', true, tes_varian());
 insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (940, 'beli', 1000);
 
 select tes_jadi('66666666-6666-6666-6666-666666666666');
@@ -61,8 +61,8 @@ select is(
 -- append-only tidak melarang selisih positif untuk jenis 'opname' (lihat
 -- constraint arah_sesuai_jenis), jadi kedua arah harus bekerja.
 -- ---------------------------------------------------------------------------
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (941, 'Toraja Lot Agustus', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (941, 'Toraja Lot Agustus', 'bean', 'gram', true, tes_varian());
 insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (941, 'beli', 500);
 
 select tes_jadi('66666666-6666-6666-6666-666666666666');
@@ -133,8 +133,8 @@ reset role;
 
 -- NOL, sebaliknya, harus TETAP VALID: rak yang ternyata kosong adalah hasil
 -- opname yang sah, dan koreksinya paling penting justru di titik ini.
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (943, 'Kenya Lot Mei', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (943, 'Kenya Lot Mei', 'bean', 'gram', true, tes_varian());
 insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (943, 'beli', 50);
 
 select tes_jadi('66666666-6666-6666-6666-666666666666');

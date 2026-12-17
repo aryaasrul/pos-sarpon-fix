@@ -13,8 +13,8 @@ insert into public.shift (dibuka_oleh) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb
 insert into public.kas_wadah (id, nama, jenis) overriding system value
   values (620, 'Laci', 'tunai');
 
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (970, 'Gayo Lot Juli', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (970, 'Gayo Lot Juli', 'bean', 'gram', true, tes_varian());
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari)
   values (970, 145.0000, current_date - 30);
 insert into public.stok_gerakan (bahan_id, jenis, jumlah) values (970, 'beli', 1000);
@@ -25,6 +25,7 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
   values (740, 840, 1, current_date - 30);
 insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah)
   values (740, 'bean', null, 15);
+select tes_daftarkan_bean();
 
 select tes_jadi('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
 -- 2 gelas: pendapatan 6000, hpp 4350 (15×145×2), laba kotor 1650
