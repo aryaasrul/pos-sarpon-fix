@@ -2,6 +2,8 @@ import { fail, error } from '@sveltejs/kit';
 import { resepAktif, simpanVersiResep, hargaResep, type BarisResep } from '$lib/services/resep';
 import { bahanDenganHarga } from '$lib/services/bahan';
 import { aturHargaProduk } from '$lib/services/produk';
+import { aturMenuBean, daftarMenuBean, daftarVarian } from '$lib/services/varian-bean';
+import { bacaFormMenuBean } from '$lib/domain/varian-bean';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -12,14 +14,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     .from('produk').select('id, nama, biaya_lain, margin, pembulatan, harga_mode').eq('id', produkId).maybeSingle();
   if (!produk) throw error(404, 'Produk tidak ditemukan');
 
-  const [resep, bahan, harga, sesi] = await Promise.all([
+  const [resep, bahan, harga, sesi, menuBean, varian] = await Promise.all([
     resepAktif(locals.supabase, produkId),
     bahanDenganHarga(locals.supabase),
     hargaResep(locals.supabase, produkId),
-    locals.sesiAman()
+    locals.sesiAman(),
+    daftarMenuBean(locals.supabase, produkId),
+    daftarVarian(locals.supabase)
   ]);
+  const pakaiBean = resep?.baris.some((b) => b.peran === 'bean') ?? false;
+  // Varian nonaktif hanya ditampilkan bila masih terdaftar di menu ini.
+  const terdaftar = new Set(menuBean.map((m) => m.varian_id));
 
-  return { produk, resep, bahan: bahan.filter((b) => b.jenis !== 'bean' && b.aktif), harga, owner: sesi.peran === 'owner' };
+  return {
+    produk, resep, bahan: bahan.filter((b) => b.jenis !== 'bean' && b.aktif), harga, owner: sesi.peran === 'owner',
+    pakaiBean, menuBean, varian: varian.filter((v) => v.aktif || terdaftar.has(v.id))
+  };
 };
 
 export const actions: Actions = {
@@ -66,5 +76,14 @@ export const actions: Actions = {
     try { await aturHargaProduk(locals.supabase, Number(params.id), { biaya_lain, margin, pembulatan }); }
     catch (e) { return fail(400, { pesan: (e as Error).message }); }
     return { pesan: 'Pengaturan harga tersimpan', berhasil: true };
+  },
+  bean: async ({ params, request, locals }) => {
+    const { peran } = await locals.sesiAman();
+    if (peran !== 'owner') return fail(403, { pesan: 'Hanya owner yang boleh mengatur daftar bean' });
+    const hasil = bacaFormMenuBean(await request.formData());
+    if (!hasil.ok) return fail(400, { pesan: hasil.pesan });
+    try { await aturMenuBean(locals.supabase, Number(params.id), hasil.nilai); }
+    catch (e) { return fail(400, { pesan: (e as Error).message }); }
+    return { pesan: 'Daftar bean tersimpan', berhasil: true };
   }
 };
