@@ -4,7 +4,10 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 export default {
   preprocess: vitePreprocess(),
   kit: {
-    adapter: adapter(),
+    // Function dijalankan di Singapura (sin1), satu region dengan Supabase
+    // (ap-southeast-1). Default Vercel iad1 (AS) membuat setiap query bolak-balik
+    // menyeberang Pasifik (±220 ms per query).
+    adapter: adapter({ regions: ['sin1'] }),
     // Content-Security-Policy dikelola SvelteKit (bukan vercel.json), karena SvelteKit
     // menyisipkan script inline untuk hydration dan memberinya nonce/hash otomatis.
     // Direktif disamakan dengan CSP aplikasi lama, tanpa cdn.jsdelivr.net yang tidak dipakai.

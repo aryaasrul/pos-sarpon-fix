@@ -19,7 +19,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   // getUser() memverifikasi token ke server auth. getSession() hanya membaca
   // cookie tanpa verifikasi, jadi tidak boleh dipakai sendirian untuk otorisasi.
-  event.locals.sesiAman = async () => {
+  // Hasil dihitung sekali per request lalu dipakai ulang: hooks, layout, dan
+  // load/action halaman semuanya memanggil sesiAman(), dan tiap hitung = dua
+  // query berurutan ke Supabase.
+  let sesi: ReturnType<App.Locals['sesiAman']> | undefined;
+  event.locals.sesiAman = () => (sesi ??= hitungSesi());
+
+  const hitungSesi = async (): ReturnType<App.Locals['sesiAman']> => {
     const { data, error } = await event.locals.supabase.auth.getUser();
     if (error || !data.user) return { user: null, peran: null };
 
