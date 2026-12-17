@@ -4,15 +4,17 @@ import { daftarWadah } from '$lib/services/kasir';
 import { catatStokAwalBean } from '$lib/services/stok-awal';
 import { bacaFormStokAwalBean } from '$lib/domain/stok-awal';
 import { bacaVarianId } from '$lib/domain/varian-bean';
+import { daftarVarian } from '$lib/services/varian-bean';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-  const [lot, nonBean, wadah] = await Promise.all([
+export const load: PageServerLoad = async ({ locals, url }) => {
+  const [lot, nonBean, wadah, varian] = await Promise.all([
     daftarLotBean(locals.supabase),
     bahanDenganHarga(locals.supabase, 'non_bean'),
-    daftarWadah(locals.supabase)
+    daftarWadah(locals.supabase),
+    daftarVarian(locals.supabase, { aktifSaja: true })
   ]);
-  return { lot, nonBean, wadah };
+  return { lot, nonBean, wadah, varian, lotDiubah: url.searchParams.has('lot_diubah') };
 };
 
 export const actions: Actions = {

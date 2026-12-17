@@ -4,6 +4,8 @@
   import Kolom from '$lib/ui/Kolom.svelte';
   import Pesan from '$lib/ui/Pesan.svelte';
   import TabKatalog from '$lib/ui/TabKatalog.svelte';
+  import PilihVarian from '$lib/ui/PilihVarian.svelte';
+  import { LABEL_JENIS, type JenisVarian } from '$lib/domain/varian-bean';
   import { rupiah, gram, hargaSatuan } from '$lib/domain/format';
 
   let { data, form } = $props();
@@ -24,7 +26,8 @@
   <TabKatalog aktif="bahan" />
 
   {#if data.peran === 'owner'}
-    <div class="flex justify-end">
+    <div class="flex justify-end gap-2">
+      <a href="/katalog/bahan/varian" class="tombol-tautan self-center">Kelola varian</a>
       <Tombol jenis="kedua" onclick={() => (bukaStokAwal = !bukaStokAwal)} aria-expanded={bukaStokAwal} aria-controls="form-stok-awal-bean">
         {bukaStokAwal ? 'Batal stok awal' : '+ Stok awal lot bean'}
       </Tombol>
@@ -33,6 +36,12 @@
 
   {#if form?.pesan}
     <Pesan jenis={form.berhasil ? 'sukses' : 'galat'}>{form.pesan}</Pesan>
+  {:else if data.lotDiubah}
+    <Pesan jenis="sukses">Lot tersimpan</Pesan>
+  {/if}
+
+  {#if (bukaForm || bukaStokAwal) && data.varian.length === 0}
+    <Pesan jenis="galat">Tambahkan varian dulu di <a href="/katalog/bahan/varian" class="underline">Kelola varian</a>, lalu pilih di form lot.</Pesan>
   {/if}
 
   {#if bukaForm}
@@ -41,7 +50,8 @@
       <h2 class="font-semibold">Pembelian bean baru</h2>
       <p class="keterangan-halaman">Isi detail lot dan pembelian. Stok akan bertambah setelah disimpan.</p>
       <Kolom label="Nama lot" name="nama" required placeholder="Gayo Wine Natural — Lot Juli" />
-      <Kolom label="Kelompok (opsional)" name="kelompok" placeholder="Gayo Wine Natural" />
+      <PilihVarian varian={data.varian} />
+      <p class="text-xs text-stone-500">Varian belum ada? <a href="/katalog/bahan/varian" class="underline">Kelola varian</a></p>
       <Kolom label="Roaster" name="roaster" />
       <Kolom label="Proses" name="proses" placeholder="natural / washed / honey" />
       <Kolom label="Tanggal roast" name="tgl_roast" type="date" />
@@ -71,7 +81,8 @@
       <h2 class="font-semibold">Stok awal lot bean (tanpa kas)</h2>
       <p class="keterangan-halaman">Untuk bean yang sudah ada saat peralihan. Bean yang baru dibeli pakai Pembelian.</p>
       <Kolom label="Nama lot" name="nama" required placeholder="Gayo Wine Natural — Lot Juli" />
-      <Kolom label="Kelompok (opsional)" name="kelompok" placeholder="Gayo Wine Natural" />
+      <PilihVarian varian={data.varian} />
+      <p class="text-xs text-stone-500">Varian belum ada? <a href="/katalog/bahan/varian" class="underline">Kelola varian</a></p>
       <Kolom label="Roaster" name="roaster" />
       <Kolom label="Proses" name="proses" placeholder="natural / washed / honey" />
       <Kolom label="Tanggal roast" name="tgl_roast" type="date" />
@@ -92,15 +103,19 @@
     {#each data.lot as l (l.id)}
       <li class="rounded-xl bg-white p-3 shadow-sm">
         <div class="flex items-baseline justify-between">
-          <span class="font-medium text-stone-900">{l.nama}</span>
+          <span class="font-medium text-stone-900">{l.nama}{#if !l.aktif}<span class="text-xs text-stone-500"> · nonaktif</span>{/if}</span>
           <span class="{l.stok < 0 ? 'text-red-600' : 'text-stone-600'} text-sm">
             {gram(l.stok)}
           </span>
         </div>
         <p class="text-xs text-stone-500">
+          {l.varian_nama ?? 'tanpa varian'}{l.varian_jenis ? ` (${LABEL_JENIS[l.varian_jenis as JenisVarian]})` : ''} ·
           {l.roaster ?? '—'} · {l.proses ?? '—'} ·
           {l.harga_satuan ? `${rupiah(l.harga_satuan * 1000)}/kg` : 'harga belum diisi'}
         </p>
+        {#if data.peran === 'owner'}
+          <a href="/katalog/bahan/lot/{l.id}" class="tombol-tautan mt-1 inline-block text-sm">Ubah</a>
+        {/if}
       </li>
     {/each}
   </ul>
