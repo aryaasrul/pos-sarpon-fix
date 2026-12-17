@@ -1,8 +1,9 @@
 import type { Hasil } from './buku';
+import { bacaVarianId } from './varian-bean';
 
 export type FormStokAwalBean = {
   nama: string; roaster: string | null; proses: string | null; tglRoast: string | null;
-  kelompok: string | null; gram: number; hargaPerGram: number;
+  varianId: number; gram: number; hargaPerGram: number;
 };
 export type BarisStokAwalBuku = { bahan_id: number; jumlah: number };
 export type JenisWadah = 'tunai' | 'bank' | 'ewallet';
@@ -21,6 +22,9 @@ export function bacaFormStokAwalBean(d: FormData): Hasil<FormStokAwalBean> {
   if (!nama) return salah('Nama lot wajib diisi');
   if (nama.length > 200) return salah('Nama lot terlalu panjang (maksimal 200 karakter)');
 
+  const varianId = bacaVarianId(d);
+  if (varianId === null) return salah('Pilih varian bean');
+
   const gram = angka(teks(d, 'gram'));
   if (!Number.isFinite(gram) || gram <= 0 || gram >= BATAS) return salah('Gram harus lebih dari nol');
 
@@ -36,7 +40,7 @@ export function bacaFormStokAwalBean(d: FormData): Hasil<FormStokAwalBean> {
 
   return { ok: true, nilai: {
     nama, roaster: teks(d, 'roaster') || null, proses: teks(d, 'proses') || null,
-    tglRoast, kelompok: teks(d, 'kelompok') || null, gram, hargaPerGram
+    tglRoast, varianId, gram, hargaPerGram
   } };
 }
 

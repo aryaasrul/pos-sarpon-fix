@@ -4,6 +4,7 @@ export type Bahan = {
   id: number; nama: string; jenis: 'bean' | 'non_bean' | 'barang';
   satuan: 'gram' | 'ml' | 'pcs'; lacak_stok: boolean; aktif: boolean;
   kelompok: string | null; roaster: string | null; proses: string | null;
+  varian_id: number | null; varian_nama: string | null; varian_jenis: string | null;
 };
 
 export type LotBean = Bahan & { stok: number; harga_satuan: number | null };
@@ -39,13 +40,16 @@ export async function simpanNonBean(db: Db, isi: {
 
 export async function daftarBahan(db: Db, jenis?: Bahan['jenis']): Promise<Bahan[]> {
   let q = db.from('bahan')
-    .select('id, nama, jenis, satuan, lacak_stok, aktif, kelompok, roaster, proses')
+    .select('id, nama, jenis, satuan, lacak_stok, aktif, kelompok, roaster, proses, varian_id, bean_varian(nama, jenis)')
     .order('nama');
   if (jenis) q = q.eq('jenis', jenis);
 
   const { data, error } = await q;
   if (error) throw new Error(`Gagal memuat bahan: ${error.message}`);
-  return data as Bahan[];
+  type Baris = Omit<Bahan, 'varian_nama' | 'varian_jenis'> & { bean_varian: { nama: string; jenis: string } | null };
+  return ((data ?? []) as unknown as Baris[]).map(({ bean_varian, ...b }) => ({
+    ...b, varian_nama: bean_varian?.nama ?? null, varian_jenis: bean_varian?.jenis ?? null
+  }));
 }
 
 /** Lot bean beserta sisa stok dan harga per gram. */
@@ -74,13 +78,13 @@ export async function catatPembelianBean(
   isi: {
     nama: string; roaster: string | null; proses: string | null;
     tglRoast: string | null; gram: number; hargaTotal: number;
-    wadahId: number; kelompok: string | null;
+    wadahId: number; varianId: number;
   }
 ): Promise<number> {
   const { data, error } = await db.rpc('catat_pembelian_bean', {
     p_nama: isi.nama, p_roaster: isi.roaster, p_proses: isi.proses,
     p_tgl_roast: isi.tglRoast, p_gram: isi.gram, p_harga_total: isi.hargaTotal,
-    p_wadah_id: isi.wadahId, p_kelompok: isi.kelompok
+    p_wadah_id: isi.wadahId, p_varian_id: isi.varianId
   });
   if (error) throw new Error(`Gagal mencatat pembelian: ${error.message}`);
   return data as number;

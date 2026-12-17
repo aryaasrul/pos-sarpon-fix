@@ -8,13 +8,16 @@ const form = (isi: Record<string, string>) => {
 };
 
 describe('bacaFormStokAwalBean', () => {
-  const dasar = { nama: 'Gayo Wine', roaster: '', proses: 'natural', tgl_roast: '', kelompok: 'filter', gram: '250.5', harga_per_gram: '295' };
+  const dasar = { nama: 'Gayo Wine', roaster: '', proses: 'natural', tgl_roast: '', varian_id: '3', gram: '250.5', harga_per_gram: '295' };
 
   it('menerima gram desimal dan mengosongkan isian opsional menjadi null', () => {
     expect(bacaFormStokAwalBean(form(dasar))).toEqual({ ok: true, nilai: {
-      nama: 'Gayo Wine', roaster: null, proses: 'natural', tglRoast: null, kelompok: 'filter',
+      nama: 'Gayo Wine', roaster: null, proses: 'natural', tglRoast: null, varianId: 3,
       gram: 250.5, hargaPerGram: 295
     } });
+  });
+  it('menolak lot tanpa varian', () => {
+    expect(bacaFormStokAwalBean(form({ ...dasar, varian_id: '' }))).toEqual({ ok: false, pesan: 'Pilih varian bean' });
   });
   it('menolak nama kosong', () => {
     expect(bacaFormStokAwalBean(form({ ...dasar, nama: ' ' }))).toEqual({ ok: false, pesan: 'Nama lot wajib diisi' });
