@@ -96,7 +96,7 @@
       <li class="baris-resep rounded-xl bg-white p-3 shadow-sm">
         <div class="bahan-resep">
         {#if b.peran === 'bean'}
-          <div><span class="font-medium text-stone-900">Bean kopi</span><p class="text-xs text-stone-500">Lot dipilih saat menerima pesanan. Takaran di sini tidak dipakai — takaran diatur di “Bean yang dipakai”.</p></div>
+          <div><span class="font-medium text-stone-900">Bean kopi</span><p class="text-xs text-stone-500">Menu ini memakai bean. Varian dan gramnya diatur di <a href="#bean-dipakai" class="underline">Bean yang dipakai</a>; lot dipilih saat menerima pesanan.</p></div>
         {:else}
           <label><span class="mb-1 block text-sm font-medium">Bahan resep</span>
           <select
@@ -112,12 +112,16 @@
           <p class="mt-1 text-xs text-stone-500">{dipilih?.harga_satuan == null ? 'Harga bahan belum diisi' : `${hargaSatuan(dipilih.harga_satuan)}/${dipilih.satuan}`}</p>
         {/if}
         </div>
-        <label class="takaran-resep"><span class="mb-1 block text-sm font-medium">Takaran ({b.peran === 'bean' ? 'gram' : data.bahan.find((bh) => bh.id === b.bahan_id)?.satuan ?? 'satuan'})</span>
+        {#if b.peran === 'bean'}
+          <span class="takaran-resep" aria-hidden="true"></span>
+        {:else}
+        <label class="takaran-resep"><span class="mb-1 block text-sm font-medium">Takaran ({data.bahan.find((bh) => bh.id === b.bahan_id)?.satuan ?? 'satuan'})</span>
         <input
           type="number" min="0.001" step="0.001" bind:value={b.jumlah}
           class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
         />
         </label>
+        {/if}
         <button
           type="button" aria-label="Hapus baris"
           class="hapus-resep rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700"
