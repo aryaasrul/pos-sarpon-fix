@@ -13,6 +13,8 @@ select tes_buat_pengguna('66666666-6666-6666-6666-666666666666', 'kasir', 'kasir
 insert into public.shift (dibuka_oleh) values ('55555555-5555-5555-5555-555555555555');
 insert into public.kas_wadah (id, nama, jenis) overriding system value
   values (603, 'Laci', 'tunai');
+insert into public.bean_varian (id, nama, jenis) overriding system value
+  values (927001, 'Varian Pembelian', 'espresso');
 insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
   values (603, 'saldo_awal', 1000000);
 
@@ -27,7 +29,7 @@ insert into public.kas_gerakan (wadah_id, kategori_kode, jumlah)
 -- ---------------------------------------------------------------------------
 select ok(
   not has_function_privilege('anon',
-        'public.catat_pembelian_bean(text,text,text,date,numeric,numeric,bigint,text)',
+        'public.catat_pembelian_bean(text,text,text,date,numeric,numeric,bigint,bigint)',
         'execute'),
   'anon tidak punya EXECUTE di catat_pembelian_bean()'
 );
@@ -41,7 +43,7 @@ select ok(
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok(
-  $$ select public.catat_pembelian_bean('X', 'Y', 'natural', current_date, 100, 10000, 603) $$,
+  $$ select public.catat_pembelian_bean('X', 'Y', 'natural', current_date, 100, 10000, 603, 927001) $$,
   '42501', null, 'pemanggil tanpa auth.uid() ditolak'
 );
 reset role;
@@ -49,7 +51,7 @@ reset role;
 -- Kasir bukan owner: harus ditolak.
 select tes_jadi('66666666-6666-6666-6666-666666666666');
 select throws_ok(
-  $$ select public.catat_pembelian_bean('X', 'Y', 'natural', current_date, 100, 10000, 603) $$,
+  $$ select public.catat_pembelian_bean('X', 'Y', 'natural', current_date, 100, 10000, 603, 927001) $$,
   '42501', null, 'kasir ditolak, hanya owner yang boleh mencatat pembelian'
 );
 reset role;
@@ -57,7 +59,7 @@ reset role;
 -- Gram nol/negatif ditolak, dan tidak meninggalkan bahan setengah tercatat.
 select tes_jadi('55555555-5555-5555-5555-555555555555');
 select throws_ok(
-  $$ select public.catat_pembelian_bean('Lot Gagal', 'Y', 'natural', current_date, 0, 10000, 603) $$,
+  $$ select public.catat_pembelian_bean('Lot Gagal', 'Y', 'natural', current_date, 0, 10000, 603, 927001) $$,
   'P0004', null, 'gram nol ditolak'
 );
 reset role;
@@ -75,7 +77,7 @@ select is_empty(
 select tes_jadi('55555555-5555-5555-5555-555555555555');
 select throws_ok(
   $$ select public.catat_pembelian_bean('Lot Wadah Salah', 'Y', 'natural',
-                                        current_date, 500, 50000, 999999) $$,
+                                        current_date, 500, 50000, 999999, 927001) $$,
   '23503', null, 'wadah kas yang tidak ada ditolak, gagal di langkah terakhir'
 );
 reset role;
@@ -90,7 +92,7 @@ select is_empty(
 -- ---------------------------------------------------------------------------
 select tes_jadi('55555555-5555-5555-5555-555555555555');
 select public.catat_pembelian_bean('Gayo Lot Juli', 'Koeslan', 'natural',
-                                   current_date - 7, 1000, 145000, 603, 'Gayo')
+                                   current_date - 7, 1000, 145000, 603, 927001)
   as lot_id \gset
 reset role;
 
@@ -122,7 +124,7 @@ select is(
 -- ---------------------------------------------------------------------------
 select tes_jadi('55555555-5555-5555-5555-555555555555');
 select public.catat_pembelian_bean('Toraja Lot Agustus', 'Koeslan', 'washed',
-                                   current_date - 3, 750, 100000, 603)
+                                   current_date - 3, 750, 100000, 603, 927001)
   as lot_id2 \gset
 reset role;
 

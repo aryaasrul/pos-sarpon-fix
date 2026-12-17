@@ -52,6 +52,7 @@ export type Database = {
           satuan: string
           tgl_roast: string | null
           tgl_terima: string | null
+          varian_id: number | null
         }
         Insert: {
           aktif?: boolean
@@ -70,6 +71,7 @@ export type Database = {
           satuan: string
           tgl_roast?: string | null
           tgl_terima?: string | null
+          varian_id?: number | null
         }
         Update: {
           aktif?: boolean
@@ -88,6 +90,7 @@ export type Database = {
           satuan?: string
           tgl_roast?: string | null
           tgl_terima?: string | null
+          varian_id?: number | null
         }
         Relationships: []
       }
@@ -146,6 +149,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      bean_varian: {
+        Row: {
+          aktif: boolean
+          dibuat_pada: string
+          id: number
+          jenis: string
+          nama: string
+        }
+        Insert: {
+          aktif?: boolean
+          dibuat_pada?: string
+          id?: never
+          jenis: string
+          nama: string
+        }
+        Update: {
+          aktif?: boolean
+          dibuat_pada?: string
+          id?: never
+          jenis?: string
+          nama?: string
+        }
+        Relationships: []
       }
       kas_gerakan: {
         Row: {
@@ -271,6 +298,24 @@ export type Database = {
           id?: never
           jenis?: string
           nama?: string
+        }
+        Relationships: []
+      }
+      menu_bean: {
+        Row: {
+          gram: number
+          produk_id: number
+          varian_id: number
+        }
+        Insert: {
+          gram: number
+          produk_id: number
+          varian_id: number
+        }
+        Update: {
+          gram?: number
+          produk_id?: number
+          varian_id?: number
         }
         Relationships: []
       }
@@ -903,15 +948,16 @@ export type Database = {
         Args: { p_bahan_id: number; p_catatan?: string; p_jumlah_fisik: number }
         Returns: number
       }
+      atur_menu_bean: { Args: { p_baris: Json; p_produk_id: number }; Returns: number }
       catat_pembelian_bean: {
         Args: {
           p_gram: number
           p_harga_total: number
-          p_kelompok?: string
           p_nama: string
           p_proses: string
           p_roaster: string
           p_tgl_roast: string
+          p_varian_id: number
           p_wadah_id: number
         }
         Returns: number
@@ -930,11 +976,11 @@ export type Database = {
         Args: {
           p_gram: number
           p_harga_per_gram: number
-          p_kelompok: string
           p_nama: string
           p_proses: string
           p_roaster: string
           p_tgl_roast: string
+          p_varian_id: number
         }
         Returns: number
       }
@@ -1004,6 +1050,10 @@ export type Database = {
         }
         Returns: number
       }
+      simpan_varian_bean: {
+        Args: { p_aktif: boolean; p_id: number; p_jenis: string; p_nama: string }
+        Returns: number
+      }
       simpan_buku: {
         Args: {
           p_aktif?: boolean
@@ -1018,6 +1068,10 @@ export type Database = {
       }
       simpan_resep_baru: {
         Args: { p_baris: Json; p_catatan?: string; p_produk_id: number }
+        Returns: number
+      }
+      takaran_bean: {
+        Args: { p_lot_id: number; p_produk_id: number }
         Returns: number
       }
       tes_buat_pengguna: {
@@ -1038,6 +1092,19 @@ export type Database = {
       tutup_kasir_harian: {
         Args: { p_catatan?: string; p_saldo_fisik: number; p_wadah_id: number }
         Returns: number
+      }
+      ubah_lot_bean: {
+        Args: {
+          p_aktif: boolean
+          p_harga_per_gram: number
+          p_lot_id: number
+          p_nama: string
+          p_proses: string
+          p_roaster: string
+          p_tgl_roast: string
+          p_varian_id: number
+        }
+        Returns: undefined
       }
       untung_per_lot: {
         Args: never

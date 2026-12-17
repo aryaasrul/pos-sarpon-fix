@@ -7,10 +7,10 @@ select has_function('public', 'hitung_hpp', 'hitung_hpp() ada');
 select has_view('public', 'v_harga_produk', 'view v_harga_produk ada');
 
 -- Bahan: lot bean 145.000/kg = 145/gram; filter 500/pcs; cup 1.200/pcs
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value values
-  (920, 'Gayo Lot Juni', 'bean',     'gram', true),
-  (921, 'Kertas filter', 'non_bean', 'pcs',  false),
-  (922, 'Cup + lid',     'non_bean', 'pcs',  false);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value values
+  (920, 'Gayo Lot Juni', 'bean',     'gram', true, tes_varian()),
+  (921, 'Kertas filter', 'non_bean', 'pcs',  false, null),
+  (922, 'Cup + lid',     'non_bean', 'pcs',  false, null);
 
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
   (920, 145.0000, '2026-01-01'),
@@ -27,6 +27,7 @@ insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (710, 'bean',  null, 15),
   (710, 'tetap', 921,  1),
   (710, 'tetap', 922,  1);
+select tes_daftarkan_bean();
 
 -- 15 × 145 + 500 + 1200 = 3875
 select is( public.hitung_hpp(810, 920, '2026-03-01'), 3875::numeric,
@@ -100,8 +101,8 @@ select is(
 -- Lot bean tanpa baris harga (harga_bahan() -> NULL): HPP harus NULL (tak
 -- diketahui), BUKAN diam-diam dianggap 0 -- biji kopi gratis adalah bug, bukan
 -- default yang aman.
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (924, 'Bean Tanpa Harga', 'bean', 'gram', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (924, 'Bean Tanpa Harga', 'bean', 'gram', true, tes_varian());
 
 select is( public.hitung_hpp(810, 924, '2026-03-01'), null::numeric,
            'HPP dengan lot yang belum punya harga = NULL, bukan 0' );

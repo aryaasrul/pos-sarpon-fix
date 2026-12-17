@@ -9,7 +9,7 @@ export type BukuStokAwal = {
 export async function catatStokAwalBean(db: Db, isi: FormStokAwalBean): Promise<number> {
   const { data, error } = await db.rpc('catat_stok_awal_bean', {
     p_nama: isi.nama, p_roaster: isi.roaster, p_proses: isi.proses, p_tgl_roast: isi.tglRoast,
-    p_kelompok: isi.kelompok, p_gram: isi.gram, p_harga_per_gram: isi.hargaPerGram
+    p_varian_id: isi.varianId, p_gram: isi.gram, p_harga_per_gram: isi.hargaPerGram
   });
   if (error) throw new Error(error.message);
   return data as number;

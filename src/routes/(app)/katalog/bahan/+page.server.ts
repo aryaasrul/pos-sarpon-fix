@@ -3,15 +3,18 @@ import { daftarLotBean, bahanDenganHarga, catatPembelianBean } from '$lib/servic
 import { daftarWadah } from '$lib/services/kasir';
 import { catatStokAwalBean } from '$lib/services/stok-awal';
 import { bacaFormStokAwalBean } from '$lib/domain/stok-awal';
+import { bacaVarianId } from '$lib/domain/varian-bean';
+import { daftarVarian } from '$lib/services/varian-bean';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-  const [lot, nonBean, wadah] = await Promise.all([
+export const load: PageServerLoad = async ({ locals, url }) => {
+  const [lot, nonBean, wadah, varian] = await Promise.all([
     daftarLotBean(locals.supabase),
     bahanDenganHarga(locals.supabase, 'non_bean'),
-    daftarWadah(locals.supabase)
+    daftarWadah(locals.supabase),
+    daftarVarian(locals.supabase, { aktifSaja: true })
   ]);
-  return { lot, nonBean, wadah };
+  return { lot, nonBean, wadah, varian, lotDiubah: url.searchParams.has('lot_diubah') };
 };
 
 export const actions: Actions = {
@@ -21,7 +24,10 @@ export const actions: Actions = {
     const hargaTotal = Number(d.get('harga_total'));
     const nama = String(d.get('nama') ?? '').trim();
 
+    const varianId = bacaVarianId(d);
+
     if (!nama)                            return fail(400, { pesan: 'Nama lot wajib diisi' });
+    if (varianId === null)                return fail(400, { pesan: 'Pilih varian bean' });
     if (!Number.isFinite(gram) || gram <= 0)
       return fail(400, { pesan: 'Gram harus lebih dari nol' });
     if (!Number.isFinite(hargaTotal) || hargaTotal < 0)
@@ -33,7 +39,7 @@ export const actions: Actions = {
         roaster:  String(d.get('roaster') ?? '') || null,
         proses:   String(d.get('proses') ?? '') || null,
         tglRoast: String(d.get('tgl_roast') ?? '') || null,
-        kelompok: String(d.get('kelompok') ?? '') || null,
+        varianId,
         gram,
         hargaTotal,
         wadahId: Number(d.get('wadah_id'))

@@ -20,8 +20,8 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$ insert into public.bahan (nama, jenis, satuan, lacak_stok, kelompok)
-     values ('Gayo Lot Juni', 'bean', 'gram', true, 'Gayo') $$,
+  $$ insert into public.bahan (nama, jenis, satuan, lacak_stok, kelompok, varian_id)
+     values ('Gayo Lot Juni', 'bean', 'gram', true, 'Gayo', tes_varian()) $$,
   'lot bean valid diterima'
 );
 

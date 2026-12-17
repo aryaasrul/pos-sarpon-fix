@@ -9,19 +9,19 @@ describe('catatStokAwalBean', () => {
   it('memetakan isian ke parameter RPC', async () => {
     const db = rpc({ data: 12 });
     const id = await catatStokAwalBean(db as never, {
-      nama: 'Gayo', roaster: null, proses: 'natural', tglRoast: '2026-12-01', kelompok: null,
+      nama: 'Gayo', roaster: null, proses: 'natural', tglRoast: '2026-12-01', varianId: 3,
       gram: 250.5, hargaPerGram: 295
     });
     expect(id).toBe(12);
     expect(db.rpc).toHaveBeenCalledWith('catat_stok_awal_bean', {
       p_nama: 'Gayo', p_roaster: null, p_proses: 'natural', p_tgl_roast: '2026-12-01',
-      p_kelompok: null, p_gram: 250.5, p_harga_per_gram: 295
+      p_varian_id: 3, p_gram: 250.5, p_harga_per_gram: 295
     });
   });
   it('meneruskan pesan error', async () => {
     const db = rpc({ error: { code: 'P0021', message: 'Harga per gram harus lebih dari nol' } });
     await expect(catatStokAwalBean(db as never, {
-      nama: 'G', roaster: null, proses: null, tglRoast: null, kelompok: null, gram: 1, hargaPerGram: 1
+      nama: 'G', roaster: null, proses: null, tglRoast: null, varianId: 3, gram: 1, hargaPerGram: 1
     })).rejects.toThrow('Harga per gram harus lebih dari nol');
   });
 });

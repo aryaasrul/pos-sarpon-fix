@@ -27,9 +27,9 @@ select tes_buat_pengguna('99999999-9999-9999-9999-999999999999', 'kasir1', 'kasi
 insert into public.shift (dibuka_oleh) values ('88888888-8888-8888-8888-888888888888');
 insert into public.kas_wadah (id, nama, jenis) overriding system value
   values (606, 'Laci', 'tunai');
-insert into public.bahan (id, nama, jenis, satuan, lacak_stok) overriding system value
-  values (950, 'Gayo Lot Juni', 'bean', 'gram', true),
-         (951, 'Cup 12oz', 'barang', 'pcs', true);
+insert into public.bahan (id, nama, jenis, satuan, lacak_stok, varian_id) overriding system value
+  values (950, 'Gayo Lot Juni', 'bean', 'gram', true, tes_varian()),
+         (951, 'Cup 12oz', 'barang', 'pcs', true, null);
 insert into public.bahan_harga (bahan_id, harga_satuan, berlaku_dari) values
   (950, 145.0000, current_date - 30),
   (951, 500.0000, current_date - 30);
@@ -43,6 +43,7 @@ insert into public.resep_versi (id, produk_id, versi, berlaku_dari) overriding s
 insert into public.resep_baris (resep_versi_id, peran, bahan_id, jumlah) values
   (730, 'bean', null, 15),
   (730, 'tetap', 951, 1);
+select tes_daftarkan_bean();
 
 select tes_jadi('88888888-8888-8888-8888-888888888888');
 select (public.buat_transaksi('[{"produk_id":830,"bahan_bean_id":950,"qty":2}]'::jsonb,

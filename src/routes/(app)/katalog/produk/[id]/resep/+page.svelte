@@ -6,6 +6,7 @@
   import type { BarisResep } from '$lib/services/resep';
   import { rupiah, hargaSatuan } from '$lib/domain/format';
   import { untrack } from 'svelte';
+  import { JENIS_VARIAN, LABEL_JENIS } from '$lib/domain/varian-bean';
 
   let { data, form } = $props();
   let baris = $state<BarisResep[]>(untrack(() => data.resep?.baris.map((b) => ({ ...b })) ?? []));
@@ -20,6 +21,7 @@
   ));
 
   const adaSlotBean = $derived(baris.some((b) => b.peran === 'bean'));
+  const gramTerdaftar = $derived(new Map(data.menuBean.map((m) => [m.varian_id, m.gram])));
 </script>
 
 <svelte:head><title>Resep {data.produk.nama} — Toko Terang</title></svelte:head>
@@ -42,7 +44,7 @@
     <p class="mt-2 text-xs text-stone-600">HPP = takaran × harga bahan + biaya lain per porsi. Angka di bawah diperbarui setelah resep disimpan.</p>
     <p class="mt-2 text-sm">Biaya lain per porsi: <strong>{rupiah(Number(data.produk.biaya_lain))}</strong></p>
     {#if !data.resep}<p class="mt-3 text-sm text-stone-500">Simpan resep pertama untuk melihat HPP.</p>
-    {:else if !data.harga.length}<p class="mt-3 text-sm text-stone-500">Tambahkan lot bean yang masih tersedia untuk melihat HPP dan harga jual.</p>
+    {:else if !data.harga.length}<p class="mt-3 text-sm text-stone-500">{data.pakaiBean ? 'Belum ada lot bean bersisa dari varian di daftar bean menu ini. Isi “Bean yang dipakai” di bawah.' : 'Tambahkan lot bean yang masih tersedia untuk melihat HPP dan harga jual.'}</p>
     {:else}<ul class="mt-3 flex flex-col gap-3">{#each data.harga as h (h.bahan_bean_id ?? 0)}<li class="border-t border-stone-200 pt-3"><p class="text-sm font-medium">{h.bean_nama ?? 'Tanpa bean'}</p><div class="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span>HPP: <strong>{h.hpp === null ? 'Harga bahan belum lengkap' : rupiah(h.hpp)}</strong></span><span>Harga jual: <strong>{h.harga_jual === null ? 'Belum tersedia' : rupiah(h.harga_jual)}</strong></span></div></li>{/each}</ul>{/if}
     <a href="/katalog/bahan/non-bean" class="mt-3 inline-block text-sm underline">Kelola harga bahan non-bean →</a>
   </details>
@@ -57,6 +59,43 @@
       <Tombol type="submit">Simpan pengaturan harga</Tombol>
     </form>
   </details>
+  {#if data.pakaiBean}
+  <section id="bean-dipakai" class="rounded-xl bg-white p-4 shadow-sm">
+    <h2 class="font-semibold">Bean yang dipakai</h2>
+    <p class="mt-1 text-xs text-stone-600">
+      Isi takaran (gram) untuk setiap varian yang boleh dipakai menu ini. Kosongkan untuk mengeluarkan
+      varian dari daftar. Menu hanya muncul di Kasir dengan lot dari varian yang terdaftar.
+    </p>
+    {#if !data.varian.length}
+      <p class="mt-3 text-sm text-stone-500">Belum ada varian. <a href="/katalog/bahan/varian" class="underline">Tambah varian bean →</a></p>
+    {:else}
+      <form method="POST" action="?/bean" class="mt-3 flex flex-col gap-3" use:enhance={() => async ({ update }) => update({ reset: false })}>
+        {#each JENIS_VARIAN as jenis (jenis)}
+          {@const isi = data.varian.filter((v) => v.jenis === jenis)}
+          {#if isi.length}
+            <fieldset class="flex flex-col gap-2">
+              <legend class="label-kecil">{LABEL_JENIS[jenis]}</legend>
+              {#each isi as v (v.id)}
+                <label class="flex items-center justify-between gap-3 text-sm">
+                  <span class="text-stone-900">{v.nama}{#if !v.aktif}<span class="text-xs text-stone-500"> · nonaktif</span>{/if}</span>
+                  <span class="flex items-center gap-2">
+                    <input type="number" name="gram_{v.id}" min="0.1" step="0.1" placeholder="—"
+                           value={gramTerdaftar.get(v.id) ?? ''}
+                           class="w-24 rounded-lg border border-stone-300 px-3 py-2 text-right" />
+                    <span class="text-stone-500">g</span>
+                  </span>
+                </label>
+              {/each}
+            </fieldset>
+          {/if}
+        {/each}
+        <p class="text-xs text-stone-500"><a href="/katalog/bahan/varian" class="underline">Kelola varian</a></p>
+        <Tombol type="submit">Simpan daftar bean</Tombol>
+      </form>
+    {/if}
+  </section>
+  {/if}
+
   <h2 class="font-semibold">Takaran per porsi</h2>
 
   <ul class="flex flex-col gap-2">
@@ -64,7 +103,7 @@
       <li class="baris-resep rounded-xl bg-white p-3 shadow-sm">
         <div class="bahan-resep">
         {#if b.peran === 'bean'}
-          <div><span class="font-medium text-stone-900">Bean kopi</span><p class="text-xs text-stone-500">Lot dipilih saat menerima pesanan.</p></div>
+          <div><span class="font-medium text-stone-900">Bean kopi</span><p class="text-xs text-stone-500">Lot dipilih saat menerima pesanan. Takaran di sini tidak dipakai — takaran diatur di “Bean yang dipakai”.</p></div>
         {:else}
           <label><span class="mb-1 block text-sm font-medium">Bahan resep</span>
           <select

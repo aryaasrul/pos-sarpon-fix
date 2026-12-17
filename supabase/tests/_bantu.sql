@@ -53,6 +53,35 @@ revoke execute on function tes_buat_pengguna(uuid, text, text) from anon, authen
 revoke execute on function tes_jadi(uuid)                      from anon, authenticated;
 revoke execute on function tes_jadi_anon()                     from anon, authenticated;
 
+-- Sejak 20261217023609_varian_bean_skema setiap lot bean wajib punya varian.
+-- Fixture yang menyisipkan lot bean langsung memakai varian tes bersama ini.
+create or replace function tes_varian() returns bigint
+language plpgsql as $$
+declare v bigint;
+begin
+  select id into v from public.bean_varian where lower(btrim(nama)) = 'varian tes';
+  if v is null then
+    insert into public.bean_varian (nama, jenis) values ('Varian Tes', 'espresso') returning id into v;
+  end if;
+  return v;
+end;
+$$;
+revoke execute on function tes_varian() from public, anon, authenticated;
+
+-- Sejak 20261217023719_varian_bean_harga takaran bean diambil dari menu_bean.
+-- Fixture lama mendaftarkan Varian Tes ke setiap produk berslot bean dengan
+-- takaran = jumlah slot resepnya, sehingga angka HPP/stok lama tetap berlaku.
+create or replace function tes_daftarkan_bean() returns void
+language sql as $$
+  insert into public.menu_bean (produk_id, varian_id, gram)
+  select rv.produk_id, tes_varian(), rb.jumlah
+  from public.resep_baris rb
+  join public.resep_versi rv on rv.id = rb.resep_versi_id
+  where rb.peran = 'bean'
+  on conflict (produk_id, varian_id) do update set gram = excluded.gram;
+$$;
+revoke execute on function tes_daftarkan_bean() from public, anon, authenticated;
+
 -- npx supabase test db menyapu semua *.sql di supabase/tests secara
 -- rekursif dan menjalankan tiap file sebagai skrip pgTAP; file yang tidak
 -- punya plan()/finish() dianggap "No plan found" dan membuat seluruh suite
