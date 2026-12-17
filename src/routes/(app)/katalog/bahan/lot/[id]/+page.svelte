@@ -31,7 +31,7 @@
     <Kolom label="Roaster" name="roaster" value={data.lot.roaster ?? ''} />
     <Kolom label="Proses" name="proses" value={data.lot.proses ?? ''} placeholder="natural / washed / honey" />
     <Kolom label="Tanggal roast" name="tgl_roast" type="date" value={data.lot.tgl_roast ?? ''} />
-    <Kolom label="Harga per gram (Rp)" name="harga_per_gram" type="number" step="0.01" min="0.01" required
+    <Kolom label="Harga per gram (Rp)" name="harga_per_gram" type="number" step="any" min="0.0001" required
            value={data.lot.harga_satuan ?? ''} />
     <label class="flex items-center gap-2 text-sm text-stone-700">
       <input type="checkbox" name="aktif" checked={data.lot.aktif} /> Aktif (bisa dijual di Kasir)

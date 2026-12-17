@@ -83,3 +83,19 @@ describe('ambilLot', () => {
     expect(await ambilLot(db as never, 999)).toBeNull();
   });
 });
+
+describe('daftarLotBean setelah harga lot diubah', () => {
+  it('memakai harga berlaku terbaru, bukan baris harga yang kebetulan datang terakhir', async () => {
+    const { daftarLotBean } = await import('./bahan');
+    const kueri: Record<string, ReturnType<typeof tabel>> = {
+      bahan: tabel({ data: [{ id: 1, nama: 'Bajawa', jenis: 'bean', satuan: 'gram', lacak_stok: true, aktif: true, kelompok: null, roaster: null, proses: null, varian_id: 1, bean_varian: { nama: 'Bajawa', jenis: 'espresso' } }] }),
+      v_stok_bahan: tabel({ data: [{ id: 1, stok: 500 }] }),
+      // Urutan seperti yang dikembalikan basis data untuk order berlaku_dari desc.
+      bahan_harga: tabel({ data: [{ bahan_id: 1, harga_satuan: 400, berlaku_dari: '2026-12-17' }, { bahan_id: 1, harga_satuan: 350, berlaku_dari: '2026-12-07' }] })
+    };
+    const db = { from: vi.fn((t: string) => kueri[t]) };
+    const [lot] = await daftarLotBean(db as never);
+    expect(lot.harga_satuan).toBe(400);
+    expect(kueri.bahan_harga.order).toHaveBeenCalledWith('berlaku_dari', { ascending: false });
+  });
+});

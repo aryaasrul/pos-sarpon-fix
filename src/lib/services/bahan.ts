@@ -57,14 +57,17 @@ export async function daftarLotBean(db: Db): Promise<LotBean[]> {
   const [bahan, stok, harga] = await Promise.all([
     daftarBahan(db, 'bean'),
     db.from('v_stok_bahan').select('id, stok'),
-    db.from('bahan_harga').select('bahan_id, harga_satuan')
+    // Lot bisa punya beberapa baris harga (ubah_lot_bean): ambil yang berlaku hari ini.
+    db.from('bahan_harga').select('bahan_id, harga_satuan, berlaku_dari')
+      .lte('berlaku_dari', tanggalJakarta()).order('berlaku_dari', { ascending: false })
   ]);
 
   if (stok.error)  throw new Error(`Gagal memuat stok: ${stok.error.message}`);
   if (harga.error) throw new Error(`Gagal memuat harga: ${harga.error.message}`);
 
   const petaStok  = new Map(stok.data.map((r) => [r.id, Number(r.stok)]));
-  const petaHarga = new Map(harga.data.map((r) => [r.bahan_id, Number(r.harga_satuan)]));
+  const petaHarga = new Map<number, number>();
+  for (const r of harga.data) if (!petaHarga.has(r.bahan_id)) petaHarga.set(r.bahan_id, Number(r.harga_satuan));
 
   return bahan.map((b) => ({
     ...b,
